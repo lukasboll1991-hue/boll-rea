@@ -1,3 +1,19 @@
 {
-  "enabledMcpjsonServers": ["rea"]
+  "enabledMcpjsonServers": ["rea"],
+  "env": {
+    "GHIDRA_INSTALL_DIR": "/opt/ghidra_12.1.4_PUBLIC"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/install-rea.sh",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
 }
