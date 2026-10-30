@@ -15,6 +15,12 @@ Für normale Analyse eines Quellcode-Repos REA **nicht** verwenden.
 ## Fallback ohne MCP
 Falls die `rea`-Tools fehlen: `npm install --global rea-agents@6.7.0`, dann z. B.
 `rea analyze-javascript-application /abs/pfad --json` oder `rea doctor --json`.
-Native Dekompilierung braucht zusätzlich Ghidra (`GHIDRA_INSTALL_DIR`) o. ä. – ist hier nicht installiert.
+## Dekompilieren (Ghidra)
+Das Skript `.claude/hooks/install-rea.sh` (noch nicht als SessionStart-Hook aktiviert – bei Bedarf manuell ausführen: `CLAUDE_CODE_REMOTE=true .claude/hooks/install-rea.sh`) installiert in Cloud-Sitzungen automatisch
+`rea-agents` und Ghidra 12.1.4 nach `/opt/ghidra_12.1.4_PUBLIC` (SHA-256 geprüft, ~570 MB, ca. 1–2 Min.).
+Java 21 ist im Container vorhanden. Beispiel:
+`rea decompile /abs/pfad/binary funktionsname --provider ghidra`
+Über MCP: `open_binary` → `analyze_function` / Pseudocode-Tools → `close_binary`.
+Erste Analyse eines Binaries dauert länger (Ghidra-Import).
 
 Updates: Version in `.mcp.json` und hier anheben, Skill aus `morluto/rea` (`.agents/skills/reverse-engineer-anything`) neu kopieren.
