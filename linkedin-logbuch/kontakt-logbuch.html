@@ -172,6 +172,13 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
 
   <div class="toolbar">
     <input type="search" id="q" placeholder="Name, Firma oder Position suchen" aria-label="Suchen">
+    <label for="scope">Zeigen
+      <select id="scope">
+        <option value="conn">Vernetzte Kontakte</option>
+        <option value="pending">Offene Anfragen</option>
+        <option value="all">Alle, auch Anfragen</option>
+      </select>
+    </label>
     <label for="sort">Sortieren
       <select id="sort">
         <option value="last">Zuletzt geschrieben</option>
@@ -273,7 +280,7 @@ const STATUS = [['', 'Kein Status'], ['lead', 'Lead'], ['talk', 'Im Gespräch'],
 const STATUS_LABEL = Object.fromEntries(STATUS);
 const AUTO = {due:'Fällig', turn:'Du bist dran', waiting:'Wartet auf Antwort', never:'Nie angeschrieben'};
 
-const state = { demo:true, contacts:[], notes:{}, meta:null, filter:'due', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
+const state = { demo:true, contacts:[], notes:{}, meta:null, filter:'due', scope:'conn', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
 
 // ---------- demo data (examples only) ----------
 function demoContacts(){
@@ -405,7 +412,15 @@ function sorted(vs){
 function render(){
   $('#demoBanner').hidden = !state.demo;
   renderSyncNote();
-  const views = allContacts().map(view);
+  const everyone = allContacts().map(view);
+  // Without a contact list (e.g. a basic export) nobody has a connection date: show everyone.
+  const hasConn = everyone.some(v => v.c.con);
+  const isConn = v => !hasConn || !!v.c.con || !!v.c.manual;
+  const inScope = {conn:isConn, pending:v => !isConn(v) && !!v.c.inv, all:() => true};
+  const scopeSel = $('#scope');
+  scopeSel.disabled = !hasConn;
+  for(const o of scopeSel.options){ const n = everyone.filter(inScope[o.value]).length; o.textContent = o.textContent.replace(/ \(\d[\d.]*\)$/, '') + ` (${n.toLocaleString('de-DE')})`; }
+  const views = everyone.filter(inScope[state.scope]);
   const counts = {due:0, turn:0, waiting:0, never:0, all:views.length};
   for(const v of views){ if(v.due) counts.due++; counts[v.auto]++; }
   document.querySelectorAll('.filter').forEach(b => { b.querySelector('.n').textContent = counts[b.dataset.f].toLocaleString('de-DE'); b.setAttribute('aria-pressed', String(b.dataset.f === state.filter)); });
@@ -431,7 +446,7 @@ function pillFor(v){
 function rowHtml(v){
   const c = v.c, n = v.n;
   const sub = [c.po, c.co].filter(Boolean).join(' · ');
-  const tags = [state.demo ? '<span class="tag">Beispiel</span>' : '', c.manual ? '<span class="tag">manuell</span>' : '', n.status ? `<span class="tag">${esc(STATUS_LABEL[n.status])}</span>` : '', n.follow ? `<span class="tag mono">WV ${esc(fdate(n.follow))}</span>` : ''].join('');
+  const tags = [state.demo ? '<span class="tag">Beispiel</span>' : '', c.manual ? '<span class="tag">manuell</span>' : '', (!c.con && !c.manual && !state.demo && c.inv) ? '<span class="tag">Anfrage offen</span>' : '', (!c.con && !c.manual && !state.demo && !c.inv && c.invIn) ? '<span class="tag">Anfrage erhalten</span>' : '', n.status ? `<span class="tag">${esc(STATUS_LABEL[n.status])}</span>` : '', n.follow ? `<span class="tag mono">WV ${esc(fdate(n.follow))}</span>` : ''].join('');
   return `<div class="row" data-k="${esc(c.k)}" tabindex="0" role="button" aria-label="${esc(c.n)} öffnen">
     <div class="who"><div class="name">${esc(c.n)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}${tags.trim() ? `<div class="tags">${tags}</div>` : ''}</div>
     <div class="cell c-con"><span class="lbl">Vernetzt</span><span class="d">${esc(fdate(c.con))}</span></div>
@@ -517,6 +532,7 @@ document.addEventListener('input', e => {
 document.addEventListener('focusout', e => { if(e.target.id === 'noteTa'){ clearTimeout(noteT); const k = state.open; if(k) saveNote(k, {...(state.notes[k] || {}), note: e.target.value}); } });
 $('#q').addEventListener('input', e => { state.q = e.target.value; state.shown = 100; render(); });
 $('#sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
+$('#scope').addEventListener('change', e => { state.scope = e.target.value; state.shown = 100; render(); });
 let fdT; $('#followDays').addEventListener('input', e => { const v = Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 14)); state.followDays = v; render(); clearTimeout(fdT); fdT = setTimeout(saveSettings, 800); });
 $('#addForm').addEventListener('submit', e => {
   e.preventDefault();
