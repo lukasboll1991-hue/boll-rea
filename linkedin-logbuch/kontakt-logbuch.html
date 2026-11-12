@@ -78,6 +78,48 @@ a{color:var(--accent)}
 .toolbar label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.85rem}
 .followdays{width:4.2em}
 
+.viewbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--surface);gap:2px}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:7px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.phases{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:.82rem;font-weight:600}
+.chip .c{font-variant-numeric:tabular-nums;color:var(--muted);margin-left:5px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed="true"] .c{color:inherit}
+.tag.phase{border-color:var(--accent);color:var(--accent)}
+.tag.appt{border-color:var(--wait);color:var(--wait)}
+.board-wrap{overflow-x:auto;padding-bottom:6px}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr);gap:10px;min-width:min-content}
+.col{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:140px;width:100%}
+.col.over{border-color:var(--accent);background:var(--accent-soft)}
+.col h3{font-size:.85rem;display:flex;justify-content:space-between;gap:6px;font-family:var(--font-body);font-weight:700}
+.col h3 .c{color:var(--muted);font-variant-numeric:tabular-nums}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);cursor:grab;display:flex;flex-direction:column;gap:2px;min-width:0}
+.card:hover{border-color:var(--muted)}
+.card.dragging{opacity:.4}
+.card .name{font-weight:700;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .sub{color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .meta{font-size:.78rem;color:var(--muted)}
+.card .meta.appt{color:var(--wait);font-weight:600}
+.card .meta.due{color:var(--due);font-weight:600}
+.col .none{color:var(--muted);font-size:.82rem;padding:6px 2px}
+.appts{display:flex;flex-direction:column;gap:18px}
+.appt-group h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;font-family:var(--font-body)}
+.appt-group.past h3{color:var(--due)}
+.appt-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);cursor:pointer}
+.appt-item:first-of-type{border-top:0}
+.appt-item:hover{background:var(--hover)}
+.appt-item .when{font-family:var(--font-mono);font-size:.82rem;font-variant-numeric:tabular-nums;min-width:9.5em}
+.appt-item .what{min-width:0}
+.appt-item .what .name{font-weight:700}
+.appt-item .what .sub{color:var(--muted);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:560px){.appt-item{grid-template-columns:minmax(0,1fr) auto}.appt-item .when{grid-column:1/-1}}
+.debrief{border:1px solid var(--due);background:var(--due-soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.debrief p{margin:0;font-weight:600}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.grid2 input,.grid2 select{min-width:0;width:100%}
+.history{list-style:none;margin:0;padding:0;font-size:.88rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.1fr) auto;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
@@ -162,6 +204,14 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
   <p class="note" id="statusNote" hidden></p>
   <p class="syncnote" id="syncNote" hidden></p>
 
+  <div class="viewbar">
+    <div class="seg" role="group" aria-label="Ansicht">
+      <button type="button" data-view="list" aria-pressed="true">Liste</button>
+      <button type="button" data-view="board" aria-pressed="false">Board</button>
+      <button type="button" data-view="appts" aria-pressed="false">Termine</button>
+    </div>
+  </div>
+
   <nav class="filters" id="filters" aria-label="Filter">
     <button class="filter" type="button" data-f="due"><span class="n">0</span><span class="l">Nachfassen fällig</span></button>
     <button class="filter" type="button" data-f="turn"><span class="n">0</span><span class="l">Du bist dran</span></button>
@@ -194,7 +244,10 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
     </label>
   </div>
 
+  <div class="phases" id="phases" aria-label="Phasen"></div>
   <section class="list" id="list" aria-live="polite"></section>
+  <section class="board-wrap" id="boardWrap" hidden><div class="board" id="board"></div></section>
+  <section class="appts" id="apptsView" hidden></section>
   <p class="note" id="privacy">Deine Daten sind nur für dich sichtbar. Gespeichert werden je Kontakt Name, Profil-Link, Firma, Position, Datumsangaben, Anzahl der Nachrichten und ein kurzer Auszug der letzten Nachricht. Dieses Tool sendet nichts an LinkedIn.</p>
 </div>
 
@@ -276,11 +329,18 @@ function parseDate(s){
   const d = new Date(s); return isNaN(d) ? null : d.toISOString();
 }
 
-const STATUS = [['', 'Kein Status'], ['lead', 'Lead'], ['talk', 'Im Gespräch'], ['customer', 'Kunde'], ['later', 'Später'], ['no', 'Kein Interesse']];
-const STATUS_LABEL = Object.fromEntries(STATUS);
+const PHASES = [['new', 'Neu'], ['contacted', 'Angeschrieben'], ['interested', 'Interessiert'], ['meeting', 'Termin vereinbart'], ['offer', 'Angebot / In Klärung'], ['won', 'Kunde'], ['later', 'Später'], ['lost', 'Kein Interesse']];
+const PHASE_LABEL = Object.fromEntries(PHASES);
+const LEGACY = {lead:'interested', talk:'offer', customer:'won', no:'lost'}; // earlier status values
+const KINDS = [['phone', 'Telefon'], ['video', 'Video'], ['onsite', 'Vor Ort']];
+const KIND_LABEL = Object.fromEntries(KINDS);
+const nowLocal = () => { const d = new Date(); return toLocalDate(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const fmtDT = new Intl.DateTimeFormat('de-DE', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+const fdt = s => { const d = new Date(s); return s && !isNaN(d) ? fmtDT.format(d) : '–'; };
+const fmtT = new Intl.DateTimeFormat('de-DE', {hour:'2-digit', minute:'2-digit'});
 const AUTO = {due:'Fällig', turn:'Du bist dran', waiting:'Wartet auf Antwort', never:'Nie angeschrieben'};
 
-const state = { demo:true, contacts:[], notes:{}, meta:null, filter:'due', scope:'conn', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
+const state = { demo:true, contacts:[], notes:{}, meta:null, filter:'due', scope:'conn', phase:null, view:'list', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
 
 // ---------- demo data (examples only) ----------
 function demoContacts(){
@@ -295,7 +355,7 @@ function demoContacts(){
     {k:'demo7', n:'Aylin Demir', u:'', co:'Fintegra', po:'Marketing Managerin', con:ago(150), ls:ago(1), lr:ago(1), sc:9, rc:8, sn:'Perfekt, dann bis Donnerstag!', sd:'in'},
   ];
 }
-const demoNotes = () => ({ demo1:{status:'lead', note:'Hat Interesse an Q1-Projekt. Nach Budget fragen.'}, demo2:{status:'talk', follow:todayISO()}, demo5:{status:'later', follow:addDays(10)}, demo7:{status:'customer'} });
+const demoNotes = () => ({ demo1:{status:'interested', note:'Hat Interesse an Q1-Projekt. Nach Budget fragen.'}, demo2:{status:'meeting', appt:{at:addDays(2) + 'T10:00', kind:'video', note:'Demo zeigen'}}, demo4:{appt:{at:addDays(-1) + 'T15:00', kind:'phone', note:'Erstgespräch'}}, demo5:{status:'later', follow:addDays(10)}, demo7:{status:'won'} });
 
 // ---------- store ----------
 let db = null, base = null;
@@ -387,10 +447,16 @@ function view(c){
   const lastOut = maxD(c.ls, c.inv, lastLog), lastIn = c.lr || null;
   let auto = !lastOut && !lastIn ? 'never' : (lastIn && (!lastOut || lastIn >= lastOut) ? 'turn' : 'waiting');
   const daysOut = daysSince(lastOut);
-  const closed = n.status === 'no' || n.status === 'customer';
+  const manual = LEGACY[n.status] || n.status || null;
+  const appt = n.appt && n.appt.at ? n.appt : null;
+  const now = nowLocal();
+  const apptUpcoming = !!(appt && appt.at >= now);
+  const apptPast = !!(appt && appt.at < now);
+  const phase = manual || (apptUpcoming ? 'meeting' : (lastOut || lastIn ? 'contacted' : 'new'));
+  const closed = phase === 'lost' || phase === 'won';
   const followDue = n.follow && n.follow <= todayISO();
-  const due = followDue || (auto === 'waiting' && !closed && daysOut != null && daysOut >= state.followDays);
-  return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length};
+  const due = followDue || apptPast || (auto === 'waiting' && !closed && phase !== 'later' && daysOut != null && daysOut >= state.followDays);
+  return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length, phase, phaseManual:!!manual, appt, apptUpcoming, apptPast};
 }
 function matches(v, f){
   if(f === 'all') return true; if(f === 'due') return v.due;
@@ -425,7 +491,20 @@ function render(){
   for(const v of views){ if(v.due) counts.due++; counts[v.auto]++; }
   document.querySelectorAll('.filter').forEach(b => { b.querySelector('.n').textContent = counts[b.dataset.f].toLocaleString('de-DE'); b.setAttribute('aria-pressed', String(b.dataset.f === state.filter)); });
   const q = state.q.trim().toLowerCase();
-  let vs = views.filter(v => matches(v, state.filter) && (!q || [v.c.n, v.c.co, v.c.po].join(' ').toLowerCase().includes(q)));
+  const hit = v => !q || [v.c.n, v.c.co, v.c.po].join(' ').toLowerCase().includes(q);
+  // phase strip
+  const pc = Object.fromEntries(PHASES.map(([k]) => [k, 0])); for(const v of views) pc[v.phase]++;
+  $('#phases').innerHTML = `<button class="chip" type="button" data-phase="" aria-pressed="${!state.phase}">Alle Phasen<span class="c">${views.length}</span></button>` +
+    PHASES.map(([k, l]) => `<button class="chip" type="button" data-phase="${k}" aria-pressed="${state.phase === k}">${esc(l)}<span class="c">${pc[k]}</span></button>`).join('');
+  // view switch
+  const apptViews = everyone.filter(v => v.appt);
+  document.querySelectorAll('.seg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+    if(b.dataset.view === 'appts') b.textContent = 'Termine' + (apptViews.length ? ` (${apptViews.length})` : ''); });
+  $('#filters').hidden = state.view !== 'list'; $('#phases').hidden = state.view !== 'list';
+  $('#list').hidden = state.view !== 'list'; $('#boardWrap').hidden = state.view !== 'board'; $('#apptsView').hidden = state.view !== 'appts';
+  if(state.view === 'board'){ renderBoard(views.filter(hit)); if(state.open) renderDrawer(false); return; }
+  if(state.view === 'appts'){ renderAppts(apptViews.filter(hit)); if(state.open) renderDrawer(false); return; }
+  let vs = views.filter(v => matches(v, state.filter) && (!state.phase || v.phase === state.phase) && hit(v));
   vs = sorted(vs);
   const list = $('#list');
   if(!vs.length){
@@ -439,14 +518,42 @@ function render(){
   }
   if(state.open) renderDrawer(false);
 }
+function renderBoard(vs){
+  const by = Object.fromEntries(PHASES.map(([k]) => [k, []]));
+  for(const v of sorted(vs.slice())) by[v.phase].push(v);
+  $('#board').innerHTML = PHASES.map(([k, l]) => `<div class="col" data-col="${k}"><h3><span>${esc(l)}</span><span class="c">${by[k].length}</span></h3>
+    ${by[k].length ? by[k].map(cardHtml).join('') : '<div class="none">Hierher ziehen</div>'}</div>`).join('');
+}
+function cardHtml(v){
+  const c = v.c, sub = [c.po, c.co].filter(Boolean).join(' · ');
+  const meta = v.apptPast ? '<div class="meta due">Termin nachbereiten</div>'
+    : v.apptUpcoming ? `<div class="meta appt">Termin ${esc(fdt(v.appt.at))}</div>`
+    : v.due ? `<div class="meta due">${v.followDue ? 'Wiedervorlage' : 'Nachfassen fällig'}</div>`
+    : `<div class="meta">${v.lastOut ? 'Geschrieben ' + esc(rel(v.lastOut)) : 'Noch nicht angeschrieben'}</div>`;
+  return `<div class="card" draggable="true" data-k="${esc(c.k)}" tabindex="0" role="button" aria-label="${esc(c.n)} öffnen"><div class="name">${esc(c.n)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}${meta}</div>`;
+}
+function renderAppts(vs){
+  const el = $('#apptsView');
+  if(!vs.length){ el.innerHTML = '<div class="list"><div class="empty">Keine Termine. Öffne einen Kontakt und trag unter „Termin“ Datum und Uhrzeit ein.</div></div>'; return; }
+  const today = todayISO(), week = addDays(7);
+  const groups = [['past', 'Nachbereiten', v => v.apptPast], ['today', 'Heute', v => !v.apptPast && v.appt.at.slice(0, 10) === today],
+    ['week', 'Nächste 7 Tage', v => !v.apptPast && v.appt.at.slice(0, 10) > today && v.appt.at.slice(0, 10) <= week], ['later', 'Später', v => v.appt.at.slice(0, 10) > week]];
+  const sortedV = vs.slice().sort((a, b) => a.appt.at.localeCompare(b.appt.at));
+  el.innerHTML = groups.map(([cls, label, fn]) => { const items = sortedV.filter(fn); if(!items.length) return '';
+    return `<div class="appt-group ${cls}"><h3>${label} · ${items.length}</h3><div class="list">${items.map(v => {
+      const a = v.appt, sub = [KIND_LABEL[a.kind], a.note, v.c.co].filter(Boolean).join(' · ');
+      return `<div class="appt-item" data-k="${esc(v.c.k)}" tabindex="0" role="button" aria-label="${esc(v.c.n)} öffnen"><span class="when">${esc(fdt(a.at))}</span>
+        <div class="what"><div class="name">${esc(v.c.n)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div><span class="tag phase">${esc(PHASE_LABEL[v.phase])}</span></div>`; }).join('')}</div></div>`; }).join('');
+}
 function pillFor(v){
+  if(v.apptPast) return '<span class="pill due">Nachbereiten</span>';
   if(v.due) return `<span class="pill due">${v.followDue ? 'Wiedervorlage' : AUTO.due}</span>`;
   return `<span class="pill ${v.auto}">${AUTO[v.auto]}</span>`;
 }
 function rowHtml(v){
   const c = v.c, n = v.n;
   const sub = [c.po, c.co].filter(Boolean).join(' · ');
-  const tags = [state.demo ? '<span class="tag">Beispiel</span>' : '', c.manual ? '<span class="tag">manuell</span>' : '', (!c.con && !c.manual && !state.demo && c.inv) ? '<span class="tag">Anfrage offen</span>' : '', (!c.con && !c.manual && !state.demo && !c.inv && c.invIn) ? '<span class="tag">Anfrage erhalten</span>' : '', n.status ? `<span class="tag">${esc(STATUS_LABEL[n.status])}</span>` : '', n.follow ? `<span class="tag mono">WV ${esc(fdate(n.follow))}</span>` : ''].join('');
+  const tags = [state.demo ? '<span class="tag">Beispiel</span>' : '', c.manual ? '<span class="tag">manuell</span>' : '', (!c.con && !c.manual && !state.demo && c.inv) ? '<span class="tag">Anfrage offen</span>' : '', (!c.con && !c.manual && !state.demo && !c.inv && c.invIn) ? '<span class="tag">Anfrage erhalten</span>' : '', v.phaseManual ? `<span class="tag phase">${esc(PHASE_LABEL[v.phase])}</span>` : '', v.apptUpcoming ? `<span class="tag appt mono">Termin ${esc(fdt(v.appt.at))}</span>` : '', n.follow ? `<span class="tag mono">WV ${esc(fdate(n.follow))}</span>` : ''].join('');
   return `<div class="row" data-k="${esc(c.k)}" tabindex="0" role="button" aria-label="${esc(c.n)} öffnen">
     <div class="who"><div class="name">${esc(c.n)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}${tags.trim() ? `<div class="tags">${tags}</div>` : ''}</div>
     <div class="cell c-con"><span class="lbl">Vernetzt</span><span class="d">${esc(fdate(c.con))}</span></div>
@@ -478,8 +585,17 @@ function renderDrawer(force){
       <dt>Antworten</dt><dd>${c.rc ? `${c.rc}× · zuletzt ${esc(fdate(v.lastIn))} (${esc(rel(v.lastIn))})` : 'keine'}</dd>
     </dl>
     ${c.sn ? `<div class="field"><span>Letzte Nachricht im Export · ${c.sd === 'in' ? 'von ' + esc(c.n.split(' ')[0]) : 'von dir'}</span><div class="snippet">${esc(c.sn)}</div></div>` : ''}
-    <label class="field" for="statusSel"><span>Status</span>
-      <select id="statusSel">${STATUS.map(([val, l]) => `<option value="${val}" ${(n.status || '') === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    ${v.apptPast ? `<div class="debrief"><p>Wie lief der Termin am ${esc(fdt(v.appt.at))}?</p>
+      <div class="chips"><button class="btn small" type="button" data-outcome="offer">Angebot / In Klärung</button><button class="btn small" type="button" data-outcome="interested">Interessiert, weiter dran</button><button class="btn small" type="button" data-outcome="won">Kunde gewonnen</button><button class="btn small" type="button" data-outcome="later">Später</button><button class="btn small" type="button" data-outcome="lost">Kein Interesse</button><button class="btn small" type="button" data-outcome="noshow">Fand nicht statt</button></div></div>` : ''}
+    <label class="field" for="phaseSel"><span>Phase</span>
+      <select id="phaseSel"><option value="" ${v.phaseManual ? '' : 'selected'}>Automatisch (${esc(PHASE_LABEL[v.phaseManual ? (v.lastOut || v.lastIn ? 'contacted' : 'new') : v.phase])})</option>${PHASES.map(([val, l]) => `<option value="${val}" ${v.phaseManual && v.phase === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <div class="field"><span>Termin</span>
+      <div class="grid2"><input type="datetime-local" id="apptAt" value="${esc(v.appt?.at || '')}" aria-label="Datum und Uhrzeit">
+        <select id="apptKind" aria-label="Art">${KINDS.map(([val, l]) => `<option value="${val}" ${(v.appt?.kind || 'video') === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      <input id="apptNote" placeholder="Worum geht es? z. B. Demo zeigen" value="${esc(v.appt?.note || '')}" aria-label="Termin-Notiz" style="border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px">
+      ${v.appt ? '<div><button class="btn ghost small" type="button" id="apptClear">Termin entfernen</button></div>' : ''}
+      ${(n.apptLog || []).length ? `<ul class="history">${n.apptLog.slice().reverse().map(h => `<li>${esc(fdt(h.at))} · ${esc(KIND_LABEL[h.kind] || '')} → ${esc(h.outcome === 'noshow' ? 'fand nicht statt' : (PHASE_LABEL[h.outcome] || ''))}</li>`).join('')}</ul>` : ''}
+    </div>
     <div class="field"><span>Wiedervorlage</span>
       <div class="inline"><input type="date" id="followIn" value="${esc(n.follow || '')}" aria-label="Wiedervorlage-Datum">
       <button class="btn small" type="button" data-fu="3">+3 Tage</button><button class="btn small" type="button" data-fu="7">+1 Woche</button><button class="btn small" type="button" data-fu="14">+2 Wochen</button>${n.follow ? '<button class="btn ghost small" type="button" data-fu="clear">Entfernen</button>' : ''}</div></div>
@@ -496,15 +612,23 @@ function renderDrawer(force){
 // ---------- events ----------
 let noteT;
 document.addEventListener('click', e => {
-  const t = e.target.closest('button, .row, [data-close]'); if(!t) return;
+  const t = e.target.closest('button, .row, .card, .appt-item, [data-close]'); if(!t) return;
   if(t.dataset.close !== undefined){ t.closest('dialog').close(); return; }
   if(t.dataset.log){ e.stopPropagation(); const k = t.dataset.log; const n = state.notes[k] || {};
     patchNote(k, {log:[...(n.log || []), new Date().toISOString()]}); toast('Als heute angeschrieben eingetragen'); render(); if(state.open === k) renderDrawer(true); return; }
   if(t.classList.contains('filter')){ state.filter = t.dataset.f; state.shown = 100; render(); return; }
   if(t.id === 'moreBtn'){ state.shown += 100; render(); return; }
-  if(t.classList.contains('row') && t.dataset.k){ openDrawer(t.dataset.k); return; }
+  if(t.dataset.view){ state.view = t.dataset.view; try{ localStorage.setItem('kl-view', state.view); }catch{} render(); return; }
+  if(t.dataset.phase !== undefined && t.classList.contains('chip')){ state.phase = t.dataset.phase || null; state.shown = 100; render(); return; }
+  if((t.classList.contains('row') || t.classList.contains('card') || t.classList.contains('appt-item')) && t.dataset.k){ openDrawer(t.dataset.k); return; }
   const k = state.open;
   if(t.id === 'closeDr'){ closeDrawer(); return; }
+  if(t.dataset.outcome && k){ const n = state.notes[k] || {}; const o = t.dataset.outcome;
+    const log = [...(n.apptLog || []), {at:n.appt?.at, kind:n.appt?.kind, outcome:o}];
+    const p = {appt:null, apptLog:log}; if(o !== 'noshow') p.status = o; else p.status = 'interested';
+    patchNote(k, p); toast(o === 'noshow' ? 'Vermerkt. Trag einen neuen Termin ein.' : 'Phase aktualisiert'); render(); renderDrawer(true);
+    if(o === 'noshow') setTimeout(() => $('#apptAt')?.focus(), 0); return; }
+  if(t.id === 'apptClear' && k){ patchNote(k, {appt:null}); render(); renderDrawer(true); return; }
   if(t.dataset.fu && k){ patchNote(k, {follow: t.dataset.fu === 'clear' ? null : addDays(+t.dataset.fu)}); render(); renderDrawer(true); return; }
   if(t.dataset.unlog && k){ const n = state.notes[k] || {}; const i = (n.log || []).indexOf(t.dataset.unlog); if(i > -1){ const log = n.log.slice(); log.splice(i, 1); patchNote(k, {log}); } render(); renderDrawer(true); return; }
   if(t.id === 'logOther' && k){ const d = $('#logDate').value; if(!d) return; const n = state.notes[k] || {}; patchNote(k, {log:[...(n.log || []), d]}); toast('Eingetragen'); render(); renderDrawer(true); return; }
@@ -516,12 +640,29 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if(e.key === 'Escape' && state.open){ closeDrawer(); return; }
-  if((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('row')){ e.preventDefault(); openDrawer(e.target.dataset.k); }
+  if((e.key === 'Enter' || e.key === ' ') && (e.target.classList?.contains('row') || e.target.classList?.contains('card') || e.target.classList?.contains('appt-item'))){ e.preventDefault(); openDrawer(e.target.dataset.k); }
 });
 $('#scrim').addEventListener('click', closeDrawer);
+const board = $('#board');
+board.addEventListener('dragstart', e => { const c = e.target.closest('.card'); if(!c) return; e.dataTransfer.setData('text/plain', c.dataset.k); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+board.addEventListener('dragend', e => e.target.closest?.('.card')?.classList.remove('dragging'));
+board.addEventListener('dragover', e => { const col = e.target.closest('.col'); if(!col) return; e.preventDefault(); board.querySelectorAll('.col.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });
+board.addEventListener('dragleave', e => { const col = e.target.closest('.col'); if(col && !col.contains(e.relatedTarget)) col.classList.remove('over'); });
+board.addEventListener('drop', e => { const col = e.target.closest('.col'); if(!col) return; e.preventDefault(); col.classList.remove('over');
+  const k = e.dataTransfer.getData('text/plain'); if(!k) return; const ph = col.dataset.col;
+  const v = findView(k); if(!v || v.phase === ph) return; patchNote(k, {status: ph}); toast(`${v.c.n}: ${PHASE_LABEL[ph]}`); render(); });
+try{ const sv = localStorage.getItem('kl-view'); if(['list', 'board', 'appts'].includes(sv)) state.view = sv; }catch{}
 document.addEventListener('change', e => {
   const k = state.open;
-  if(e.target.id === 'statusSel' && k){ patchNote(k, {status: e.target.value || null}); render(); renderDrawer(true); }
+  if(e.target.id === 'phaseSel' && k){ patchNote(k, {status: e.target.value || null}); render(); renderDrawer(true); }
+  if(e.target.id === 'apptAt' && k){ const at = e.target.value; const n = state.notes[k] || {};
+    if(!at){ patchNote(k, {appt:null}); }
+    else { const p = {appt:{...(n.appt || {}), at, kind:$('#apptKind').value, note:$('#apptNote').value.trim()}};
+      const cur = LEGACY[n.status] || n.status; if(!cur || ['new', 'contacted', 'interested'].includes(cur)) p.status = 'meeting';
+      patchNote(k, p); toast('Termin gespeichert'); }
+    render(); renderDrawer(true); }
+  if((e.target.id === 'apptKind' || e.target.id === 'apptNote') && k){ const n = state.notes[k] || {};
+    if(n.appt?.at){ patchNote(k, {appt:{...n.appt, kind:$('#apptKind').value, note:$('#apptNote').value.trim()}}); render(); } }
   if(e.target.id === 'followIn' && k){ patchNote(k, {follow: e.target.value || null}); render(); renderDrawer(true); }
 });
 document.addEventListener('input', e => {
