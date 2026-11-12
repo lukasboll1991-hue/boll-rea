@@ -329,7 +329,7 @@ function parseDate(s){
   const d = new Date(s); return isNaN(d) ? null : d.toISOString();
 }
 
-const PHASES = [['new', 'Neu'], ['contacted', 'Angeschrieben'], ['interested', 'Interessiert'], ['meeting', 'Termin vereinbart'], ['offer', 'Angebot / In Klärung'], ['won', 'Kunde'], ['later', 'Später'], ['lost', 'Kein Interesse']];
+const PHASES = [['new', 'Neu'], ['contacted', 'Angeschrieben'], ['interested', 'Interessiert'], ['meeting', 'Termin vereinbart'], ['offer', 'Angebot / In Klärung'], ['won', 'Kunde'], ['later', 'Später'], ['lost', 'Kein Interesse'], ['notarget', 'Keine Zielgruppe']];
 const PHASE_LABEL = Object.fromEntries(PHASES);
 const LEGACY = {lead:'interested', talk:'offer', customer:'won', no:'lost'}; // earlier status values
 const KINDS = [['phone', 'Telefon'], ['video', 'Video'], ['onsite', 'Vor Ort']];
@@ -453,7 +453,7 @@ function view(c){
   const apptUpcoming = !!(appt && appt.at >= now);
   const apptPast = !!(appt && appt.at < now);
   const phase = manual || (apptUpcoming ? 'meeting' : (lastOut || lastIn ? 'contacted' : 'new'));
-  const closed = phase === 'lost' || phase === 'won';
+  const closed = phase === 'lost' || phase === 'won' || phase === 'notarget';
   const followDue = n.follow && n.follow <= todayISO();
   const due = followDue || apptPast || (auto === 'waiting' && !closed && phase !== 'later' && daysOut != null && daysOut >= state.followDays);
   return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length, phase, phaseManual:!!manual, appt, apptUpcoming, apptPast};
