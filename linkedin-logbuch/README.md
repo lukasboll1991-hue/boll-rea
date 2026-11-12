@@ -18,7 +18,9 @@ https://claude.ai/artifact/7fWF8PWBBnLCjPKsZUaw45
 
 ## Täglicher Abgleich
 Eine geplante Aufgabe startet morgens eine Cloud-Sitzung, die:
-1. `sync.py` von diesem Branch holt und ausführt (der Zugangsschlüssel für `api.linkedin.com` liegt als
+1. `sync.py` ausführt – das Skript steht vollständig im Prompt der geplanten Aufgabe, weil die
+   Sitzung keinen Zugriff auf dieses private Repo hat. **Nach Änderungen an `sync.py` den Prompt der
+   Aufgabe „Kontakt-Logbuch: LinkedIn-Abgleich“ aktualisieren.** Ablauf (der Zugangsschlüssel für `api.linkedin.com` liegt als
    Netzwerk-Secret in der Cloud-Umgebung; das Skript liest ihn nie),
 2. die neuen Chunks und `sync/meta` mit dem ArtifactData-Werkzeug schreibt und alte Chunks löscht.
 
