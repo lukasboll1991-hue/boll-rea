@@ -1,0 +1,692 @@
+<title>Kontakt-Logbuch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one working column — header, filter strip with live counts, search bar, contact list; details slide in from the right */
+:root{
+  --bg:#f3f4f2; --surface:#ffffff; --ink:#1c2321; --muted:#5f6a66; --line:#dde2df; --hover:#eef1ef;
+  --accent:#2c6150; --accent-ink:#ffffff; --accent-soft:#e1ede8;
+  --due:#a8540f; --due-soft:#f8e8d9; --wait:#465493; --wait-soft:#e6e8f4; --never:#6b716f; --never-soft:#eceeed;
+  --danger:#a63a32;
+  --shadow:0 10px 40px rgba(20,30,25,.18);
+  --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1c2220; --ink:#e7ece9; --muted:#9aa5a0; --line:#2e3633; --hover:#242b28;
+  --accent:#6fbfa2; --accent-ink:#0f1a16; --accent-soft:#1f3a31;
+  --due:#f0a361; --due-soft:#3b2a1b; --wait:#a3b0ec; --wait-soft:#262c45; --never:#a3aaa7; --never-soft:#262c2a;
+  --danger:#ef8a80; --shadow:0 10px 40px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1c2220; --ink:#e7ece9; --muted:#9aa5a0; --line:#2e3633; --hover:#242b28;
+  --accent:#6fbfa2; --accent-ink:#0f1a16; --accent-soft:#1f3a31;
+  --due:#f0a361; --due-soft:#3b2a1b; --wait:#a3b0ec; --wait-soft:#262c45; --never:#a3aaa7; --never-soft:#262c2a;
+  --danger:#ef8a80; --shadow:0 10px 40px rgba(0,0,0,.5); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:1.75rem;letter-spacing:-.01em}
+h2{font-size:1.35rem}
+h3{font-size:1rem}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.top p{margin:4px 0 0;color:var(--muted);max-width:60ch}
+.top-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600;transition:background .15s}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08);background:var(--accent)}
+.btn.small{padding:5px 10px;font-size:.85rem}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:var(--hover)}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:default}
+
+.banner{border:1px dashed var(--accent);background:var(--accent-soft);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.banner p{margin:0;max-width:70ch}
+.note{color:var(--muted);font-size:.9rem}
+.syncnote{margin:0;font-size:.9rem;color:var(--accent);display:flex;gap:8px;align-items:baseline}
+.syncnote::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:currentColor;transform:translateY(-1px)}
+.syncnote.warn{color:var(--due)}
+
+.filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.filter{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;position:relative}
+.filter .n{font-family:var(--font-display);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.filter .l{font-size:.8rem;color:var(--muted);font-weight:600}
+.filter[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.filter[data-f="due"] .n{color:var(--due)}
+.filter[data-f="turn"] .n{color:var(--accent)}
+.filter[data-f="waiting"] .n{color:var(--wait)}
+.filter[data-f="never"] .n{color:var(--never)}
+@media (max-width:720px){.filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:420px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar input[type=search]{flex:1 1 220px;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px}
+.toolbar select, .field select, .field input, .field textarea{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px}
+.toolbar label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.85rem}
+.followdays{width:4.2em}
+
+.list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.1fr) auto;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}
+.row:hover{background:var(--hover)}
+.row.head{cursor:default;background:transparent;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;padding-block:9px}
+.row.head:hover{background:transparent}
+.who{min-width:0}
+.who .name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who .sub{color:var(--muted);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell{min-width:0;font-size:.88rem}
+.cell .d{font-family:var(--font-mono);font-size:.8rem;color:var(--muted)}
+.cell .lbl{display:none}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:.78rem;font-weight:700;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.due{color:var(--due);background:var(--due-soft)}
+.pill.turn{color:var(--accent);background:var(--accent-soft)}
+.pill.waiting{color:var(--wait);background:var(--wait-soft)}
+.pill.never{color:var(--never);background:var(--never-soft)}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--muted);margin-left:6px;vertical-align:middle}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.tags .tag{margin-left:0}
+.empty{padding:36px 18px;text-align:center;color:var(--muted)}
+.more{display:flex;justify-content:center;padding:12px;border-top:1px solid var(--line)}
+@media (max-width:760px){
+  .row.head{display:none}
+  .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who act" "c1 c1" "c2 c3" "st st";row-gap:6px}
+  .row .who{grid-area:who}.row .act{grid-area:act}.row .c-con{display:none}.row .c-out{grid-area:c2}.row .c-in{grid-area:c3}.row .c-st{grid-area:st}
+  .cell .lbl{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,15,12,.35);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow);z-index:21;overflow-y:auto;
+  padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));padding-right:max(18px,env(safe-area-inset-right,0px));padding-left:18px;display:flex;flex-direction:column;gap:16px}
+.drawer-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.drawer-head .sub{color:var(--muted);margin-top:4px}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:.9rem;margin:0}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.snippet{border-left:3px solid var(--line);padding:6px 10px;color:var(--muted);font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.field{display:flex;flex-direction:column;gap:6px}
+.field > span{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.field textarea{min-height:110px;resize:vertical}
+.field > span.note{text-transform:none;letter-spacing:0;font-weight:400;font-size:.9rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.loglist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.loglist li{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem;border-bottom:1px solid var(--line);padding-block:4px}
+.inline{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+/* import dialog */
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:0;width:min(620px,calc(100% - 32px));box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(10,15,12,.45)}
+.dlg{padding:20px;display:flex;flex-direction:column;gap:14px;max-height:85vh;overflow-y:auto}
+.dlg ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:4px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:26px 14px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.summary{background:var(--bg);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.summary ul{margin:0;padding-left:1.2em}
+.row-end{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.confirm{border:1px solid var(--danger);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-weight:600;z-index:40;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){.drawer{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(24px);opacity:.6}}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Kontakt-Logbuch</h1>
+      <p>Wann hast du wen angeschrieben, und wer wartet auf dich? Aus deinem LinkedIn-Datenexport, mit eigenen Notizen und Wiedervorlagen.</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="addBtn" type="button">Kontakt hinzufügen</button>
+      <button class="btn primary" id="importBtn" type="button">Export importieren</button>
+    </div>
+  </header>
+
+  <div class="banner" id="demoBanner" hidden>
+    <p><strong>Das sind Beispieldaten.</strong> Importiere deinen LinkedIn-Export, dann siehst du hier deine eigenen Kontakte. Änderungen an den Beispielen werden nicht gespeichert.</p>
+    <button class="btn primary small" id="demoImport" type="button">Jetzt importieren</button>
+  </div>
+  <p class="note" id="statusNote" hidden></p>
+  <p class="syncnote" id="syncNote" hidden></p>
+
+  <nav class="filters" id="filters" aria-label="Filter">
+    <button class="filter" type="button" data-f="due"><span class="n">0</span><span class="l">Nachfassen fällig</span></button>
+    <button class="filter" type="button" data-f="turn"><span class="n">0</span><span class="l">Du bist dran</span></button>
+    <button class="filter" type="button" data-f="waiting"><span class="n">0</span><span class="l">Wartet auf Antwort</span></button>
+    <button class="filter" type="button" data-f="never"><span class="n">0</span><span class="l">Nie angeschrieben</span></button>
+    <button class="filter" type="button" data-f="all"><span class="n">0</span><span class="l">Alle Kontakte</span></button>
+  </nav>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Name, Firma oder Position suchen" aria-label="Suchen">
+    <label for="sort">Sortieren
+      <select id="sort">
+        <option value="last">Zuletzt geschrieben</option>
+        <option value="oldest">Am längsten her</option>
+        <option value="reply">Letzte Antwort</option>
+        <option value="follow">Wiedervorlage</option>
+        <option value="connected">Vernetzt seit</option>
+        <option value="name">Name</option>
+      </select>
+    </label>
+    <label for="followDays">Nachfassen nach
+      <input type="number" id="followDays" class="followdays mono" min="1" max="365" value="14"> Tagen
+    </label>
+  </div>
+
+  <section class="list" id="list" aria-live="polite"></section>
+  <p class="note" id="privacy">Deine Daten sind nur für dich sichtbar. Gespeichert werden je Kontakt Name, Profil-Link, Firma, Position, Datumsangaben, Anzahl der Nachrichten und ein kurzer Auszug der letzten Nachricht. Dieses Tool sendet nichts an LinkedIn.</p>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Kontaktdetails"></aside>
+
+<dialog id="importDlg">
+  <div class="dlg">
+    <div class="drawer-head"><h2>LinkedIn-Export importieren</h2><button class="btn ghost small" type="button" data-close>Schließen</button></div>
+    <div>
+      <h3>So bekommst du den Export</h3>
+      <ol class="note">
+        <li>LinkedIn öffnen: <em>Ich → Einstellungen &amp; Datenschutz → Datenschutz → Kopie Ihrer Daten abrufen</em>.</li>
+        <li>„Möchten Sie etwas Bestimmtes?“ wählen und <strong>Kontakte</strong>, <strong>Nachrichten</strong> und <strong>Einladungen</strong> ankreuzen.</li>
+        <li>Archiv anfordern. Nach einigen Minuten kommt eine E-Mail mit dem Download-Link (eine ZIP-Datei).</li>
+        <li>Die ZIP-Datei hier ablegen. Du musst sie nicht entpacken.</li>
+      </ol>
+    </div>
+    <div class="drop" id="drop">
+      <strong>ZIP-Datei oder CSV-Dateien hierher ziehen</strong>
+      <span class="note">Connections.csv, messages.csv und Invitations.csv werden erkannt.</span>
+      <label class="btn small" for="fileIn">Dateien auswählen</label>
+      <input type="file" id="fileIn" accept=".zip,.csv" multiple hidden>
+    </div>
+    <div class="summary" id="importSummary" hidden></div>
+    <p class="note">Ein neuer Import ersetzt die importierten Daten. Deine Notizen, Status, Wiedervorlagen und manuellen Einträge bleiben erhalten.</p>
+    <div id="dangerZone"></div>
+  </div>
+</dialog>
+
+<dialog id="addDlg">
+  <form class="dlg" id="addForm">
+    <div class="drawer-head"><h2>Kontakt hinzufügen</h2><button class="btn ghost small" type="button" data-close>Schließen</button></div>
+    <label class="field" for="addName"><span>Name</span><input id="addName" required placeholder="Vor- und Nachname"></label>
+    <label class="field" for="addUrl"><span>LinkedIn-Profil (optional)</span><input id="addUrl" type="url" placeholder="https://www.linkedin.com/in/…"></label>
+    <label class="field" for="addCo"><span>Firma (optional)</span><input id="addCo"></label>
+    <label class="field" for="addPos"><span>Position (optional)</span><input id="addPos"></label>
+    <div class="row-end"><button class="btn primary" type="submit">Hinzufügen</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY = 864e5;
+const pad = n => String(n).padStart(2, '0');
+const toLocalDate = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const todayISO = () => toLocalDate(new Date());
+const asDate = iso => new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
+function daysSince(iso){ if(!iso) return null; const t = asDate(iso); if(isNaN(t)) return null;
+  const a = new Date(toLocalDate(t) + 'T12:00:00'), b = new Date(todayISO() + 'T12:00:00'); return Math.round((b - a) / DAY); }
+function rel(iso){ const d = daysSince(iso); if(d == null) return '–'; if(d <= 0) return 'heute'; if(d === 1) return 'gestern';
+  if(d < 14) return `vor ${d} Tagen`; if(d < 60) return `vor ${Math.round(d/7)} Wochen`; if(d < 730) return `vor ${Math.round(d/30)} Monaten`; return `vor ${Math.round(d/365)} Jahren`; }
+const fmt = new Intl.DateTimeFormat('de-DE', {day:'numeric', month:'short', year:'numeric'});
+function fdate(iso){ if(!iso) return '–'; const d = asDate(iso); return isNaN(d) ? '–' : fmt.format(d); }
+const maxD = (...a) => a.filter(Boolean).sort().pop() || null;
+function addDays(n){ const d = new Date(); d.setDate(d.getDate() + n); return toLocalDate(d); }
+function keyOf(s){ let h = 0x811c9dc5; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return 'k' + (h >>> 0).toString(36) + s.length.toString(36); }
+function normUrl(u){ if(!u) return ''; u = String(u).trim(); const m = u.match(/linkedin\.com\/in\/([^/?#\s]+)/i);
+  if(m){ let slug = m[1]; try{ slug = decodeURIComponent(slug); }catch{} return 'https://www.linkedin.com/in/' + slug.toLowerCase(); }
+  return /^https?:\/\//i.test(u) ? u.replace(/\/+$/, '') : ''; }
+const contactKey = (url, name) => keyOf(normUrl(url) || ('name:' + String(name || '').trim().toLowerCase()));
+const safeUrl = u => /^https:\/\//i.test(u || '') ? u : '';
+
+const MON = {jan:0,feb:1,mar:2,'mär':2,mrz:2,apr:3,may:4,mai:4,jun:5,jul:6,aug:7,sep:8,oct:9,okt:9,nov:10,dec:11,dez:11};
+function parseDate(s){
+  if(!s) return null; s = String(s).trim(); let m;
+  if((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/)))
+    return new Date(Date.UTC(+m[1], m[2]-1, +m[3], +(m[4] ?? 12), +(m[5] ?? 0), +(m[6] ?? 0))).toISOString();
+  if((m = s.match(/^(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]+)\.?,?\s+(\d{4})/))){ const mo = MON[m[2].toLowerCase().slice(0,3)]; if(mo != null) return new Date(Date.UTC(+m[3], mo, +m[1], 12)).toISOString(); }
+  if((m = s.match(/^([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})/))){ const mo = MON[m[1].toLowerCase().slice(0,3)]; if(mo != null) return new Date(Date.UTC(+m[3], mo, +m[2], 12)).toISOString(); }
+  if((m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/))){ let y = +m[3]; if(y < 100) y += 2000; return new Date(Date.UTC(y, m[2]-1, +m[1], 12)).toISOString(); }
+  if((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))){ let y = +m[3]; if(y < 100) y += 2000; return new Date(Date.UTC(y, m[1]-1, +m[2], 12)).toISOString(); }
+  const d = new Date(s); return isNaN(d) ? null : d.toISOString();
+}
+
+const STATUS = [['', 'Kein Status'], ['lead', 'Lead'], ['talk', 'Im Gespräch'], ['customer', 'Kunde'], ['later', 'Später'], ['no', 'Kein Interesse']];
+const STATUS_LABEL = Object.fromEntries(STATUS);
+const AUTO = {due:'Fällig', turn:'Du bist dran', waiting:'Wartet auf Antwort', never:'Nie angeschrieben'};
+
+const state = { demo:true, contacts:[], notes:{}, meta:null, filter:'due', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
+
+// ---------- demo data (examples only) ----------
+function demoContacts(){
+  const ago = n => new Date(Date.now() - n*DAY).toISOString();
+  return [
+    {k:'demo1', n:'Jana Krüger', u:'', co:'Nordlicht Logistik', po:'Head of Sales', con:ago(400), ls:ago(19), lr:ago(26), sc:4, rc:2, sn:'Hallo Jana, kurze Rückfrage zu unserem Gespräch auf der Messe …', sd:'out'},
+    {k:'demo2', n:'Murat Yılmaz', u:'', co:'Brückner IT', po:'Geschäftsführer', con:ago(90), ls:ago(6), lr:ago(2), sc:3, rc:3, sn:'Klingt gut, schick mir gern einen Terminvorschlag für nächste Woche.', sd:'in'},
+    {k:'demo3', n:'Sophie Lehmann', u:'', co:'Kanzlei Lehmann & Partner', po:'Partnerin', con:ago(30), sc:0, rc:0},
+    {k:'demo4', n:'Felix Baumann', u:'', co:'Baumann Recruiting', po:'Recruiter', con:ago(700), ls:ago(4), sc:1, rc:0, sn:'Hi Felix, danke für die Vernetzung! Kurze Frage …', sd:'out'},
+    {k:'demo5', n:'Lena Hoffmann', u:'', co:'Werk5 Studio', po:'Creative Director', con:ago(220), ls:ago(48), lr:ago(60), sc:6, rc:5, sn:'Melde mich, sobald das Budget steht.', sd:'out'},
+    {k:'demo6', n:'Tobias Engel', u:'', co:'Engel Bau GmbH', po:'Einkauf', con:ago(12), sc:0, rc:0, inv:ago(13)},
+    {k:'demo7', n:'Aylin Demir', u:'', co:'Fintegra', po:'Marketing Managerin', con:ago(150), ls:ago(1), lr:ago(1), sc:9, rc:8, sn:'Perfekt, dann bis Donnerstag!', sd:'in'},
+  ];
+}
+const demoNotes = () => ({ demo1:{status:'lead', note:'Hat Interesse an Q1-Projekt. Nach Budget fragen.'}, demo2:{status:'talk', follow:todayISO()}, demo5:{status:'later', follow:addDays(10)}, demo7:{status:'customer'} });
+
+// ---------- store ----------
+let db = null, base = null;
+const notesCol = () => db.doc(base + '/meta').collection('notes');
+async function initStore(){
+  try{
+    if(!window.claude?.use) return false;
+    const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if(!d || !u) return false;
+    const id = await u.id(); if(!id) return false;
+    db = d; base = 'data/users/' + id; return true;
+  }catch{ return false; }
+}
+function setNote(t){ const el = $('#statusNote'); el.textContent = t || ''; el.hidden = !t; }
+let toastT; function toast(t){ const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+const errText = e => e?.code === 'quota_exceeded' ? 'Der Speicher ist voll. Lösche alte Daten und versuch es erneut.' : 'Speichern hat nicht geklappt. Versuch es gleich noch einmal.';
+
+async function loadAll(){
+  const timer = setTimeout(() => setNote('Deine gespeicherten Daten sind gerade nicht erreichbar. Die Ansicht kann unvollständig sein.'), 10000);
+  try{
+    const metaSnap = await db.doc(base + '/meta').get();
+    if(metaSnap.exists && metaSnap.data().chunks){
+      const meta = metaSnap.data();
+      const snaps = await Promise.all(Array.from({length: meta.chunks}, (_, i) => db.doc(base + '/chunk-' + i).get()));
+      state.contacts = snaps.flatMap(s => s.exists ? (s.data().contacts || []) : []);
+      state.meta = meta; state.demo = false;
+    }
+    const s = await db.doc(base + '/settings').get();
+    if(s.exists && s.data().followDays) state.followDays = s.data().followDays;
+    await loadSync();
+    $('#followDays').value = state.followDays;
+    setNote('');
+  }catch(e){ setNote('Deine gespeicherten Daten konnten nicht geladen werden. Lade die Seite später neu.'); }
+  finally{ clearTimeout(timer); }
+  notesCol().onSnapshot(snap => {
+    if(state.demo){ if(!snap.size) return; state.demo = false; state.contacts = []; }
+    const n = {}; snap.docs.forEach(d => n[d.id] = d.data()); state.notes = n; render();
+  }, () => setNote('Deine Notizen konnten nicht geladen werden.'));
+  render();
+}
+
+// Data fetched daily from LinkedIn by the scheduled sync (owner-only "sync" collection).
+async function loadSync(){
+  try{
+    const ms = await db.doc('sync/meta').get();
+    if(!ms.exists) return;
+    const meta = ms.data();
+    state.sync = meta;
+    if(state.meta?.importedAt && state.meta.importedAt > meta.fetchedAt) return; // a newer manual import wins
+    const snaps = await Promise.all((meta.chunks || []).map(id => db.doc('sync/' + id).get()));
+    const p = {conn:[], msg:[], inv:[]};
+    for(const s of snaps) if(s.exists){ const d = s.data(); for(const k of ['conn','msg','inv']) p[k].push(...(d[k] || [])); }
+    if(!p.conn.length && !p.msg.length && !p.inv.length) return;
+    findMe(p);
+    state.contacts = aggregate(p, p.me);
+    state.source = 'sync'; state.demo = false;
+  }catch{ /* keep what we have */ }
+}
+function renderSyncNote(){
+  const el = $('#syncNote'); const m = state.sync;
+  if(!m){ el.hidden = true; return; }
+  const parts = [];
+  parts.push(state.source === 'sync' ? `Automatisch mit LinkedIn abgeglichen: ${rel(m.fetchedAt)}, ${fdate(m.fetchedAt)}.` : `Letzter automatischer Abgleich ${rel(m.fetchedAt)}. Angezeigt wird dein neuerer manueller Import.`);
+  let warn = false;
+  if(m.tokenExpires){ const left = -daysSince(m.tokenExpires); if(left <= 21){ warn = true; parts.push(left > 0 ? `Dein LinkedIn-Zugangsschlüssel läuft in ${left} Tagen ab (${fdate(m.tokenExpires)}). Erzeuge im LinkedIn Token Generator einen neuen und sag Claude Bescheid.` : 'Dein LinkedIn-Zugangsschlüssel ist abgelaufen. Erzeuge im LinkedIn Token Generator einen neuen und sag Claude Bescheid.'); } }
+  if(daysSince(m.fetchedAt) >= 3){ warn = true; parts.push('Der automatische Abgleich lief seit mehreren Tagen nicht. Prüfe die geplante Aufgabe.'); }
+  el.textContent = parts.join(' '); el.classList.toggle('warn', warn); el.hidden = false;
+}
+
+const queues = {};
+function saveNote(k, data){
+  state.notes = {...state.notes, [k]: data};
+  if(state.demo || !db) return;
+  queues[k] = (queues[k] || Promise.resolve()).then(() => notesCol().doc(k).set(data)).catch(e => toast(errText(e)));
+}
+function patchNote(k, patch){ saveNote(k, {...(state.notes[k] || {}), ...patch}); }
+let settingsQ = Promise.resolve();
+function saveSettings(){ if(!db) return; settingsQ = settingsQ.then(() => db.doc(base + '/settings').set({followDays: state.followDays})).catch(e => toast(errText(e))); }
+
+// ---------- derive ----------
+function allContacts(){
+  const list = state.contacts.slice(); const keys = new Set(list.map(c => c.k));
+  for(const [k, n] of Object.entries(state.notes)) if(n.manual && !keys.has(k)) list.push({k, n:n.name || 'Ohne Namen', u:n.url || '', co:n.company || '', po:n.position || '', sc:0, rc:0, manual:true});
+  return list;
+}
+function view(c){
+  const n = state.notes[c.k] || {};
+  const logs = (n.log || []).slice().sort(); const lastLog = logs[logs.length - 1] || null;
+  const lastOut = maxD(c.ls, c.inv, lastLog), lastIn = c.lr || null;
+  let auto = !lastOut && !lastIn ? 'never' : (lastIn && (!lastOut || lastIn >= lastOut) ? 'turn' : 'waiting');
+  const daysOut = daysSince(lastOut);
+  const closed = n.status === 'no' || n.status === 'customer';
+  const followDue = n.follow && n.follow <= todayISO();
+  const due = followDue || (auto === 'waiting' && !closed && daysOut != null && daysOut >= state.followDays);
+  return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length};
+}
+function matches(v, f){
+  if(f === 'all') return true; if(f === 'due') return v.due;
+  return v.auto === f;
+}
+function sorted(vs){
+  const by = {
+    last:(a,b) => (b.lastOut || '').localeCompare(a.lastOut || ''),
+    oldest:(a,b) => (a.lastOut || '9').localeCompare(b.lastOut || '9'),
+    reply:(a,b) => (b.lastIn || '').localeCompare(a.lastIn || ''),
+    follow:(a,b) => (a.n.follow || '9').localeCompare(b.n.follow || '9'),
+    connected:(a,b) => (b.c.con || '').localeCompare(a.c.con || ''),
+    name:(a,b) => a.c.n.localeCompare(b.c.n, 'de'),
+  }[state.sort];
+  return vs.sort(by);
+}
+
+// ---------- render ----------
+function render(){
+  $('#demoBanner').hidden = !state.demo;
+  renderSyncNote();
+  const views = allContacts().map(view);
+  const counts = {due:0, turn:0, waiting:0, never:0, all:views.length};
+  for(const v of views){ if(v.due) counts.due++; counts[v.auto]++; }
+  document.querySelectorAll('.filter').forEach(b => { b.querySelector('.n').textContent = counts[b.dataset.f].toLocaleString('de-DE'); b.setAttribute('aria-pressed', String(b.dataset.f === state.filter)); });
+  const q = state.q.trim().toLowerCase();
+  let vs = views.filter(v => matches(v, state.filter) && (!q || [v.c.n, v.c.co, v.c.po].join(' ').toLowerCase().includes(q)));
+  vs = sorted(vs);
+  const list = $('#list');
+  if(!vs.length){
+    const msg = state.filter === 'due' ? 'Nichts fällig. Alle, die auf deine Nachricht warten, wurden vor weniger als ' + state.followDays + ' Tagen angeschrieben.' : 'Keine Kontakte für diese Auswahl.';
+    list.innerHTML = `<div class="empty">${esc(q ? 'Keine Treffer für „' + state.q + '“.' : msg)}</div>`;
+  } else {
+    const head = `<div class="row head" aria-hidden="true"><div>Kontakt</div><div>Vernetzt</div><div>Zuletzt geschrieben</div><div>Letzte Antwort</div><div>Stand</div><div></div></div>`;
+    const rows = vs.slice(0, state.shown).map(rowHtml).join('');
+    const more = vs.length > state.shown ? `<div class="more"><button class="btn small" type="button" id="moreBtn">Weitere ${Math.min(100, vs.length - state.shown)} von ${(vs.length - state.shown).toLocaleString('de-DE')} anzeigen</button></div>` : '';
+    list.innerHTML = head + rows + more;
+  }
+  if(state.open) renderDrawer(false);
+}
+function pillFor(v){
+  if(v.due) return `<span class="pill due">${v.followDue ? 'Wiedervorlage' : AUTO.due}</span>`;
+  return `<span class="pill ${v.auto}">${AUTO[v.auto]}</span>`;
+}
+function rowHtml(v){
+  const c = v.c, n = v.n;
+  const sub = [c.po, c.co].filter(Boolean).join(' · ');
+  const tags = [state.demo ? '<span class="tag">Beispiel</span>' : '', c.manual ? '<span class="tag">manuell</span>' : '', n.status ? `<span class="tag">${esc(STATUS_LABEL[n.status])}</span>` : '', n.follow ? `<span class="tag mono">WV ${esc(fdate(n.follow))}</span>` : ''].join('');
+  return `<div class="row" data-k="${esc(c.k)}" tabindex="0" role="button" aria-label="${esc(c.n)} öffnen">
+    <div class="who"><div class="name">${esc(c.n)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}${tags.trim() ? `<div class="tags">${tags}</div>` : ''}</div>
+    <div class="cell c-con"><span class="lbl">Vernetzt</span><span class="d">${esc(fdate(c.con))}</span></div>
+    <div class="cell c-out"><span class="lbl">Zuletzt geschrieben</span>${esc(rel(v.lastOut))}<div class="d">${v.lastOut ? esc(fdate(v.lastOut)) : ''}</div></div>
+    <div class="cell c-in"><span class="lbl">Letzte Antwort</span>${esc(rel(v.lastIn))}<div class="d">${v.lastIn ? esc(fdate(v.lastIn)) : ''}</div></div>
+    <div class="cell c-st">${pillFor(v)}</div>
+    <div class="act"><button class="btn small" type="button" data-log="${esc(c.k)}" title="Heute als angeschrieben eintragen">Heute geschrieben</button></div>
+  </div>`;
+}
+
+function findView(k){ const c = allContacts().find(x => x.k === k); return c ? view(c) : null; }
+function openDrawer(k){ state.open = k; state.pending = null; $('#scrim').hidden = false; $('#drawer').hidden = false; renderDrawer(true); }
+function closeDrawer(){ state.open = null; $('#scrim').hidden = true; $('#drawer').hidden = true; }
+function renderDrawer(force){
+  const dr = $('#drawer'); const v = findView(state.open);
+  if(!v){ closeDrawer(); return; }
+  const ta = dr.querySelector('#noteTa');
+  if(!force && ta && document.activeElement === ta) return; // keep typing undisturbed
+  const c = v.c, n = v.n, url = safeUrl(c.u);
+  const sub = [c.po, c.co].filter(Boolean).join(' · ');
+  dr.innerHTML = `
+    <div class="drawer-head"><div><h2>${esc(c.n)}</h2>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div><button class="btn ghost small" type="button" id="closeDr">Schließen</button></div>
+    <div class="inline">${pillFor(v)}${url ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener">Profil öffnen</a>` : ''}<button class="btn primary small" type="button" data-log="${esc(c.k)}">Heute geschrieben</button></div>
+    <dl class="facts">
+      <dt>Vernetzt seit</dt><dd>${esc(fdate(c.con))}</dd>
+      ${c.inv ? `<dt>Anfrage gesendet</dt><dd>${esc(fdate(c.inv))}</dd>` : ''}
+      ${c.invIn ? `<dt>Anfrage erhalten</dt><dd>${esc(fdate(c.invIn))}</dd>` : ''}
+      <dt>Du hast geschrieben</dt><dd>${v.sent ? `${v.sent}× · zuletzt ${esc(fdate(v.lastOut))} (${esc(rel(v.lastOut))})` : 'noch nie'}</dd>
+      <dt>Antworten</dt><dd>${c.rc ? `${c.rc}× · zuletzt ${esc(fdate(v.lastIn))} (${esc(rel(v.lastIn))})` : 'keine'}</dd>
+    </dl>
+    ${c.sn ? `<div class="field"><span>Letzte Nachricht im Export · ${c.sd === 'in' ? 'von ' + esc(c.n.split(' ')[0]) : 'von dir'}</span><div class="snippet">${esc(c.sn)}</div></div>` : ''}
+    <label class="field" for="statusSel"><span>Status</span>
+      <select id="statusSel">${STATUS.map(([val, l]) => `<option value="${val}" ${(n.status || '') === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <div class="field"><span>Wiedervorlage</span>
+      <div class="inline"><input type="date" id="followIn" value="${esc(n.follow || '')}" aria-label="Wiedervorlage-Datum">
+      <button class="btn small" type="button" data-fu="3">+3 Tage</button><button class="btn small" type="button" data-fu="7">+1 Woche</button><button class="btn small" type="button" data-fu="14">+2 Wochen</button>${n.follow ? '<button class="btn ghost small" type="button" data-fu="clear">Entfernen</button>' : ''}</div></div>
+    <label class="field" for="noteTa"><span>Notiz</span><textarea id="noteTa" placeholder="Worum ging es? Was ist der nächste Schritt?">${esc(n.note || '')}</textarea></label>
+    <div class="field"><span>Eigene Einträge „angeschrieben“</span>
+      ${v.logs.length ? `<ul class="loglist">${v.logs.slice().reverse().map(d => `<li><span class="mono">${esc(fdate(d))}</span><button class="btn ghost small" type="button" data-unlog="${esc(d)}" aria-label="Eintrag vom ${esc(fdate(d))} entfernen">Entfernen</button></li>`).join('')}</ul>` : '<span class="note">Noch keine. Trag hier ein, wenn du nach dem letzten Export geschrieben hast.</span>'}
+      <div class="inline"><input type="date" id="logDate" value="${todayISO()}" max="${todayISO()}" aria-label="Datum"><button class="btn small" type="button" id="logOther">Eintragen</button></div></div>
+    ${c.manual ? (state.pending === 'del-' + c.k
+        ? `<div class="confirm"><span>Kontakt und Notizen löschen?</span><button class="btn small danger" type="button" id="delYes">Löschen</button><button class="btn small" type="button" id="delNo">Abbrechen</button></div>`
+        : `<div><button class="btn small danger" type="button" id="delManual">Kontakt löschen</button></div>`) : ''}
+  `;
+}
+
+// ---------- events ----------
+let noteT;
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, .row, [data-close]'); if(!t) return;
+  if(t.dataset.close !== undefined){ t.closest('dialog').close(); return; }
+  if(t.dataset.log){ e.stopPropagation(); const k = t.dataset.log; const n = state.notes[k] || {};
+    patchNote(k, {log:[...(n.log || []), new Date().toISOString()]}); toast('Als heute angeschrieben eingetragen'); render(); if(state.open === k) renderDrawer(true); return; }
+  if(t.classList.contains('filter')){ state.filter = t.dataset.f; state.shown = 100; render(); return; }
+  if(t.id === 'moreBtn'){ state.shown += 100; render(); return; }
+  if(t.classList.contains('row') && t.dataset.k){ openDrawer(t.dataset.k); return; }
+  const k = state.open;
+  if(t.id === 'closeDr'){ closeDrawer(); return; }
+  if(t.dataset.fu && k){ patchNote(k, {follow: t.dataset.fu === 'clear' ? null : addDays(+t.dataset.fu)}); render(); renderDrawer(true); return; }
+  if(t.dataset.unlog && k){ const n = state.notes[k] || {}; const i = (n.log || []).indexOf(t.dataset.unlog); if(i > -1){ const log = n.log.slice(); log.splice(i, 1); patchNote(k, {log}); } render(); renderDrawer(true); return; }
+  if(t.id === 'logOther' && k){ const d = $('#logDate').value; if(!d) return; const n = state.notes[k] || {}; patchNote(k, {log:[...(n.log || []), d]}); toast('Eingetragen'); render(); renderDrawer(true); return; }
+  if(t.id === 'delManual'){ state.pending = 'del-' + k; renderDrawer(true); return; }
+  if(t.id === 'delNo'){ state.pending = null; renderDrawer(true); return; }
+  if(t.id === 'delYes' && k){ const rest = {...state.notes}; delete rest[k]; state.notes = rest; if(db && !state.demo) notesCol().doc(k).delete().catch(e => toast(errText(e))); closeDrawer(); render(); return; }
+  if(t.id === 'importBtn' || t.id === 'demoImport'){ openImport(); return; }
+  if(t.id === 'addBtn'){ $('#addForm').reset(); $('#addDlg').showModal(); return; }
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && state.open){ closeDrawer(); return; }
+  if((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('row')){ e.preventDefault(); openDrawer(e.target.dataset.k); }
+});
+$('#scrim').addEventListener('click', closeDrawer);
+document.addEventListener('change', e => {
+  const k = state.open;
+  if(e.target.id === 'statusSel' && k){ patchNote(k, {status: e.target.value || null}); render(); renderDrawer(true); }
+  if(e.target.id === 'followIn' && k){ patchNote(k, {follow: e.target.value || null}); render(); renderDrawer(true); }
+});
+document.addEventListener('input', e => {
+  if(e.target.id === 'noteTa' && state.open){ const k = state.open, val = e.target.value;
+    state.notes = {...state.notes, [k]: {...(state.notes[k] || {}), note: val}};
+    clearTimeout(noteT); noteT = setTimeout(() => saveNote(k, {...(state.notes[k] || {}), note: val}), 700); }
+});
+document.addEventListener('focusout', e => { if(e.target.id === 'noteTa'){ clearTimeout(noteT); const k = state.open; if(k) saveNote(k, {...(state.notes[k] || {}), note: e.target.value}); } });
+$('#q').addEventListener('input', e => { state.q = e.target.value; state.shown = 100; render(); });
+$('#sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
+let fdT; $('#followDays').addEventListener('input', e => { const v = Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 14)); state.followDays = v; render(); clearTimeout(fdT); fdT = setTimeout(saveSettings, 800); });
+$('#addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#addName').value.trim(); if(!name) return;
+  const url = normUrl($('#addUrl').value);
+  const k = contactKey(url, name);
+  if(state.demo){ state.demo = false; state.contacts = []; state.notes = {}; }
+  patchNote(k, {manual:true, name, url, company:$('#addCo').value.trim(), position:$('#addPos').value.trim()});
+  $('#addDlg').close(); render(); openDrawer(k);
+});
+
+// ---------- import ----------
+let parsed = null;
+function openImport(){ parsed = null; $('#importSummary').hidden = true; renderDanger(); $('#importDlg').showModal(); }
+const drop = $('#drop');
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+$('#fileIn').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+
+function kindOf(name, text){
+  const b = name.toLowerCase().split('/').pop();
+  if(b === 'connections.csv') return 'conn'; if(b === 'messages.csv') return 'msg'; if(b === 'invitations.csv') return 'inv';
+  const head = text.slice(0, 2000).toUpperCase();
+  if(head.includes('CONVERSATION ID')) return 'msg'; if(head.includes('FIRST NAME') && head.includes('CONNECTED ON')) return 'conn';
+  if(head.includes('INVITEEPROFILEURL') || (head.includes('SENT AT') && head.includes('DIRECTION'))) return 'inv';
+  return null;
+}
+async function handleFiles(files){
+  const sum = $('#importSummary'); sum.hidden = false; sum.innerHTML = '<span>Dateien werden gelesen …</span>';
+  const found = {};
+  try{
+    for(const f of files){
+      if(/\.zip$/i.test(f.name)){
+        const zip = await JSZip.loadAsync(f);
+        for(const entry of Object.values(zip.files)){
+          if(entry.dir || !/\.csv$/i.test(entry.name)) continue;
+          const b = entry.name.toLowerCase().split('/').pop();
+          if(!['connections.csv','messages.csv','invitations.csv'].includes(b)) continue;
+          const text = await entry.async('string'); const k = kindOf(entry.name, text); if(k) found[k] = text;
+        }
+      } else if(/\.csv$/i.test(f.name)){
+        const text = await f.text(); const k = kindOf(f.name, text); if(k) found[k] = text;
+      }
+    }
+  }catch{ sum.innerHTML = '<span>Die Datei konnte nicht gelesen werden. Lege die ZIP-Datei von LinkedIn direkt ab, ohne sie zu verändern.</span>'; return; }
+  if(!found.conn && !found.msg && !found.inv){ sum.innerHTML = '<span>Keine passenden Dateien gefunden. Erwartet werden Connections.csv, messages.csv oder Invitations.csv aus dem LinkedIn-Export.</span>'; return; }
+  parsed = parseAll(found);
+  renderSummary();
+}
+const csv = text => Papa.parse(text.replace(/^﻿/, ''), {header:true, skipEmptyLines:true, transformHeader:h => h.trim().toUpperCase()}).data;
+function parseAll(found){
+  const out = {conn:[], msg:[], inv:[]};
+  if(found.conn){ const lines = found.conn.replace(/^﻿/, '').split(/\r?\n/); const i = lines.findIndex(l => /^"?first name"?\s*,/i.test(l)); out.conn = csv(lines.slice(Math.max(0, i)).join('\n')); }
+  if(found.msg) out.msg = csv(found.msg).filter(r => String(r['IS MESSAGE DRAFT'] || '').toLowerCase() !== 'true');
+  if(found.inv) out.inv = csv(found.inv);
+  return findMe(out);
+}
+// who am I: the profile that takes part in the most conversations
+function findMe(out){
+  const conv = new Map(), names = new Map();
+  for(const r of out.msg){
+    const id = r['CONVERSATION ID'] || ''; const from = normUrl(r['SENDER PROFILE URL']);
+    const to = splitUrls(r['RECIPIENT PROFILE URLS']);
+    if(from && r['FROM']) names.set(from, r['FROM']);
+    for(const u of [from, ...to]) if(u){ if(!conv.has(u)) conv.set(u, new Set()); conv.get(u).add(id); }
+  }
+  out.candidates = [...conv.entries()].map(([u, s]) => ({u, n:names.get(u) || u.split('/in/')[1] || u, c:s.size})).sort((a, b) => b.c - a.c).slice(0, 5);
+  out.me = out.candidates[0]?.u || '';
+  return out;
+}
+function splitUrls(s){ return String(s || '').split(/[,;]\s*(?=https?:)/i).map(normUrl).filter(Boolean); }
+function renderSummary(){
+  const p = parsed, sum = $('#importSummary');
+  const cands = p.candidates.length > 1 ? `<label class="field" for="meSel"><span>Das bist du</span><select id="meSel">${p.candidates.map(c => `<option value="${esc(c.u)}" ${c.u === p.me ? 'selected' : ''}>${esc(c.n)} (${c.c} Unterhaltungen)</option>`).join('')}</select></label>`
+    : (p.candidates[0] ? `<span>Erkannt als du: <strong>${esc(p.candidates[0].n)}</strong></span>` : '');
+  sum.innerHTML = `<strong>Gefunden</strong><ul>
+      <li>${p.conn.length ? p.conn.length.toLocaleString('de-DE') + ' Kontakte' : 'Keine Kontaktliste (Connections.csv fehlt). Kontakte werden aus Nachrichten und Einladungen zusammengestellt. Für Firma, Position und „Vernetzt seit“ beim nächsten Export „Kontakte“ mit anhaken.'}</li>
+      <li>${p.msg.length.toLocaleString('de-DE')} Nachrichten ${p.msg.length ? '' : '(messages.csv fehlt)'}</li>
+      <li>${p.inv.length.toLocaleString('de-DE')} Einladungen ${p.inv.length ? '' : '(Invitations.csv fehlt, optional)'}</li></ul>
+    ${p.msg.length ? cands : ''}
+    <div class="row-end"><button class="btn primary" type="button" id="doImport">Übernehmen</button></div>`;
+  $('#doImport').addEventListener('click', runImport);
+}
+function aggregate(p, me){
+  const map = new Map();
+  const get = (url, name) => { const nu = normUrl(url); const k = contactKey(nu, name); let c = map.get(k);
+    if(!c){ c = {k, n:(name || '').trim(), u:nu, sc:0, rc:0}; map.set(k, c); } else if(!c.n && name) c.n = name.trim(); return c; };
+  for(const r of p.conn){
+    const name = [r['FIRST NAME'], r['LAST NAME']].filter(Boolean).join(' ').trim(); if(!name && !r['URL']) continue;
+    const c = get(r['URL'], name); c.co = (r['COMPANY'] || '').trim(); c.po = (r['POSITION'] || '').trim(); c.con = parseDate(r['CONNECTED ON']);
+  }
+  const snip = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const setLast = (c, d, text, dir) => { if(!c._lm || d > c._lm){ c._lm = d; c.sn = snip(text); c.sd = dir; } };
+  for(const r of p.msg){
+    const d = parseDate(r['DATE']); if(!d) continue;
+    const from = normUrl(r['SENDER PROFILE URL']); const to = splitUrls(r['RECIPIENT PROFILE URLS']);
+    const toNames = String(r['TO'] || '').split(/,\s*/);
+    if(me && from === me){
+      const others = to.filter(u => u !== me);
+      others.forEach((u, i) => { const c = get(u, others.length === 1 && toNames.length === 1 ? toNames[0] : (toNames.length === to.length ? toNames[to.indexOf(u)] : ''));
+        c.sc++; if(!c.ls || d > c.ls) c.ls = d; setLast(c, d, r['CONTENT'], 'out'); });
+    } else if(from || r['FROM']){
+      const c = get(from, r['FROM']); c.rc++; if(!c.lr || d > c.lr) c.lr = d; setLast(c, d, r['CONTENT'], 'in');
+    }
+  }
+  for(const r of p.inv){
+    const dir = String(r['DIRECTION'] || '').toUpperCase();
+    const d = parseDate(r['SENT AT']); if(!d) continue;
+    if(dir === 'OUTGOING'){ const c = get(r['INVITEEPROFILEURL'], r['TO']); if(!c.inv || d > c.inv) c.inv = d; }
+    else if(dir === 'INCOMING'){ const c = get(r['INVITERPROFILEURL'], r['FROM']); if(!c.invIn || d > c.invIn) c.invIn = d; }
+  }
+  return [...map.values()].filter(c => c.n || c.u).map(c => { delete c._lm; if(!c.n) c.n = c.u.split('/in/')[1] || 'Unbekannt';
+    for(const key of Object.keys(c)) if(c[key] === '' || c[key] == null) delete c[key]; return c; });
+}
+async function runImport(){
+  const btn = $('#doImport'); btn.disabled = true; btn.textContent = 'Wird gespeichert …';
+  const me = $('#meSel')?.value || parsed.me;
+  const contacts = aggregate(parsed, me);
+  const meta = {importedAt:new Date().toISOString(), contacts:contacts.length, messages:parsed.msg.length, invitations:parsed.inv.length};
+  if(state.demo){ state.notes = {}; }
+  if(!db){
+    state.contacts = contacts; state.meta = meta; state.demo = false;
+    $('#importDlg').close(); state.filter = 'due'; render();
+    toast('Importiert. Speichern ist hier nicht verfügbar, die Daten gelten nur bis zum Neuladen.'); return;
+  }
+  try{
+    const chunks = []; let cur = [], size = 0;
+    for(const c of contacts){ const s = JSON.stringify(c).length + 1; if(size + s > 180000 && cur.length){ chunks.push(cur); cur = []; size = 0; } cur.push(c); size += s; }
+    if(cur.length) chunks.push(cur);
+    for(let i = 0; i < chunks.length; i++){ btn.textContent = `Wird gespeichert … ${i + 1}/${chunks.length}`; await db.doc(base + '/chunk-' + i).set({contacts:chunks[i]}); }
+    const old = state.meta?.chunks || 0;
+    for(let i = chunks.length; i < old; i++) await db.doc(base + '/chunk-' + i).delete();
+    await db.doc(base + '/meta').set({...meta, chunks:chunks.length});
+    state.contacts = contacts; state.meta = {...meta, chunks:chunks.length}; state.demo = false;
+    $('#importDlg').close(); state.filter = 'due'; state.shown = 100; render();
+    toast(`${contacts.length.toLocaleString('de-DE')} Kontakte importiert`);
+  }catch(e){ btn.disabled = false; btn.textContent = 'Übernehmen'; toast(errText(e)); }
+}
+function renderDanger(){
+  const z = $('#dangerZone');
+  if(state.demo || !db){ z.innerHTML = ''; return; }
+  z.innerHTML = state.pending === 'wipe'
+    ? `<div class="confirm"><span>Alle Kontakte, Notizen und Einträge endgültig löschen?</span><button class="btn small danger" type="button" id="wipeYes">Alles löschen</button><button class="btn small" type="button" id="wipeNo">Abbrechen</button></div>`
+    : `<button class="btn small danger" type="button" id="wipe">Alle meine Daten löschen</button>`;
+  z.querySelector('#wipe')?.addEventListener('click', () => { state.pending = 'wipe'; renderDanger(); });
+  z.querySelector('#wipeNo')?.addEventListener('click', () => { state.pending = null; renderDanger(); });
+  z.querySelector('#wipeYes')?.addEventListener('click', wipeAll);
+}
+async function wipeAll(){
+  const btn = $('#wipeYes'); btn.disabled = true; btn.textContent = 'Wird gelöscht …';
+  try{
+    const n = state.meta?.chunks || 0;
+    for(let i = 0; i < n; i++) await db.doc(base + '/chunk-' + i).delete();
+    await db.doc(base + '/meta').delete();
+    for(const k of Object.keys(state.notes)) await notesCol().doc(k).delete();
+    await db.doc(base + '/settings').delete();
+    state.contacts = []; state.notes = {}; state.meta = null; state.pending = null; state.demo = true; loadDemo();
+    $('#importDlg').close(); render(); toast('Alle Daten gelöscht');
+  }catch(e){ btn.disabled = false; btn.textContent = 'Alles löschen'; toast(errText(e)); }
+}
+
+function loadDemo(){ state.contacts = demoContacts(); state.notes = demoNotes(); }
+
+// ---------- start ----------
+loadDemo(); render();
+initStore().then(ok => {
+  if(!ok){ setNote('Speichern ist in dieser Ansicht nicht verfügbar. Du kannst importieren und alles ansehen, aber nach dem Neuladen ist es weg.'); return; }
+  const demoC = state.contacts, demoN = state.notes;
+  loadAll().then(() => { if(state.demo){ state.contacts = demoC; if(!Object.keys(state.notes).length) state.notes = demoN; render(); } });
+});
+})();
+</script>
