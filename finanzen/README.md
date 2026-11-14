@@ -57,6 +57,34 @@ finanzen bericht      # Monatsbericht; die JSON-Datei für die Besprechung mit C
 
 Der Export für Claude enthält keine IBANs, nur Summen, Kategorien, Abos und Positionen.
 
+## Als App aufs Android-Handy
+
+Die App läuft auf eurem Rechner. Das Handy erreicht sie über Tailscale, ein privates
+verschlüsseltes Netz nur zwischen euren eigenen Geräten. Das funktioniert zu Hause und
+unterwegs, und Tailscale liefert das HTTPS-Zertifikat, das Android für die Installation verlangt.
+
+1. **Tailscale** auf dem Rechner und auf beiden Handys installieren (tailscale.com/download, Play Store)
+   und überall mit demselben Konto anmelden. In der Tailscale-Verwaltung unter *DNS* „MagicDNS“
+   und „HTTPS Certificates“ einschalten.
+2. Auf dem Rechner:
+   ```bash
+   pip install -e '.[app]'
+   finanzen app                      # läuft, bis Strg+C
+   tailscale serve --bg 8765         # in einem zweiten Terminal, nur einmal nötig
+   ```
+3. Den angezeigten QR-Code mit dem Handy scannen, die Seite in **Chrome** öffnen und
+   im Menü (⋮) **„App installieren“** wählen. Danach liegt „Finanzen“ als App auf dem Startbildschirm.
+
+Ausprobieren ohne echte Daten: `finanzen app --demo`.
+
+- Die Adresse enthält einen zufälligen Schlüssel (`~/.finanzen/app-schluessel`). Ohne ihn liefert der Server nichts.
+  Zum Sperren alter Links die Datei löschen; beim nächsten Start entsteht ein neuer Schlüssel.
+- Der Server nimmt nur Leseanfragen an. Er ruft keine Bank auf, sondern zeigt den Stand des letzten `finanzen abrufen`.
+- Ohne Netz zeigt die App den zuletzt geladenen Stand.
+- Damit die App immer erreichbar ist, muss der Rechner laufen. Ein Raspberry Pi oder Mini-PC eignet sich als Dauerlösung.
+- `finanzen app --heimnetz` macht die App ohne Tailscale im WLAN erreichbar, aber nur per HTTP.
+  Chrome legt dann nur eine Verknüpfung an statt einer installierten App.
+
 ## Grenzen
 
 - Die Anbindungen an echte Banken sind nach den Schnittstellen-Dokumentationen gebaut.

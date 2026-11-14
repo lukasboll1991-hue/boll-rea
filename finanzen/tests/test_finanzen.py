@@ -91,3 +91,36 @@ def test_dashboard_render(auswertung):
     html = dashboard.render(auswertung)
     assert html.startswith("<!doctype html>") and "/*__DATEN__*/" not in html
     assert "</script><" not in html.split('id="daten"')[1].split("</script>")[0]
+
+
+def test_app_server(tmp_path, monkeypatch, auswertung):
+    import json as _json
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from finanzen import app
+    from finanzen.config import Config
+
+    cfg = Config(roh={}, ordner=tmp_path)
+    handler, token = app.erstelle_handler(cfg, auswertung)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    basis = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        html = urllib.request.urlopen(f"{basis}/{token}/").read().decode()
+        assert "manifest.webmanifest" in html and "serviceWorker" in html
+        man = _json.loads(urllib.request.urlopen(f"{basis}/{token}/manifest.webmanifest").read())
+        assert man["display"] == "standalone" and len(man["icons"]) == 2
+        png = urllib.request.urlopen(f"{basis}/{token}/icon-512.png").read()
+        assert png.startswith(b"\x89PNG")
+        for falsch in ("/", "/falsch/", f"/{token}x/"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(basis + falsch)
+            assert e.value.code == 404
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(urllib.request.Request(f"{basis}/{token}/", data=b"x", method="POST"))
+        assert e.value.code == 405
+    finally:
+        srv.shutdown()

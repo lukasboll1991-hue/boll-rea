@@ -7,6 +7,7 @@
   dashboard             Dashboard erzeugen und im Browser öffnen
   bericht [JJJJ-MM]     Monatsbericht als Text + JSON für die Besprechung mit Claude
   demo                  Dashboard mit Beispieldaten erzeugen
+  app                   Dashboard als Handy-App bereitstellen (über Tailscale)
 """
 from __future__ import annotations
 
@@ -161,6 +162,21 @@ def demo(args):
         webbrowser.open(ziel.resolve().as_uri())
 
 
+def app_cmd(args):
+    from . import app
+    cfg = lade()
+    demo_daten = None
+    if args.demo:
+        from . import demo as demo_mod
+        ordner = datenordner() / "demo"
+        ordner.mkdir(parents=True, exist_ok=True)
+        (ordner / "demo.db").unlink(missing_ok=True)
+        con = db.verbinde(ordner / "demo.db")
+        demo_daten = analyse.auswertung(con, demo_mod.erzeuge(con), heute=dt.date.today())
+        demo_daten["demo"] = True
+    app.starte(cfg, args.port, args.heimnetz, demo_daten)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="finanzen", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="befehl", required=True)
@@ -173,6 +189,9 @@ def main(argv=None):
     b = s.add_parser("bericht"); b.add_argument("monat", nargs="?"); b.set_defaults(f=bericht)
     x = s.add_parser("demo"); x.add_argument("--ausgabe"); x.add_argument("--heute"); x.add_argument("--fragment", action="store_true")
     x.add_argument("--nicht-oeffnen", action="store_true"); x.set_defaults(f=demo)
+    ap = s.add_parser("app"); ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--heimnetz", action="store_true", help="im WLAN per HTTP erreichbar machen (ohne Tailscale)")
+    ap.add_argument("--demo", action="store_true", help="mit Beispieldaten"); ap.set_defaults(f=app_cmd)
     args = p.parse_args(argv)
     args.f(args)
 

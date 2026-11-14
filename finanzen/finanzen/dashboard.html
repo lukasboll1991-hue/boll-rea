@@ -43,7 +43,7 @@ h2 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em }
 /* Bilanzkopf */
 .kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; padding-bottom: 4px }
 .kopf h1 { font-size: clamp(2.2rem, 5.5vw, 3.6rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05 }
-.kopf .delta { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; color: var(--fg-2) }
+.kopf .delta { display: flex; gap: 2px 18px; flex-wrap: wrap; margin-top: 6px; color: var(--fg-2) }
 .demo { display: inline-block; background: var(--warn-bg); color: var(--warn); border-radius: 999px; padding: 2px 10px; font-size: .78rem; font-weight: 600; margin-left: 8px; vertical-align: middle }
 .stand { text-align: right; color: var(--muted); font-size: .85rem }
 .up { color: var(--good) } .down { color: var(--crit) }
@@ -211,7 +211,7 @@ footer { color: var(--muted); font-size: .8rem; display: flex; justify-content: 
   const v = D.verlauf, jetzt = v[v.length - 1];
   $("netto").textContent = eur(jetzt.netto);
   const delta = (alt, label) => { if (!alt) return ""; const d = jetzt.netto - alt.netto;
-    return `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : ""}${eur(d)}</span><span class="muted">${label}</span>`; };
+    return `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : ""}${eur(d)}</span> <span class="muted">${label}</span>`; };
   $("netto-delta").innerHTML = `<span>${delta(v[v.length - 2], "zum Vormonat")}</span><span>${delta(v[0], "seit " + mon(v[0].monat))}</span>`;
   if (D.demo) $("demo-flag").innerHTML = '<span class="demo">Beispieldaten</span>';
   const st = new Date(D.erstellt).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });

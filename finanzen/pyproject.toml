@@ -15,7 +15,8 @@ dependencies = [
 [project.optional-dependencies]
 banken = ["fints>=4.0"]
 krypto = ["ccxt>=4.2"]
-alle = ["fints>=4.0", "ccxt>=4.2"]
+app = ["qrcode>=7.4"]
+alle = ["fints>=4.0", "ccxt>=4.2", "qrcode>=7.4"]
 test = ["pytest>=8"]
 
 [project.scripts]
