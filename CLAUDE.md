@@ -24,3 +24,8 @@ Java 21 ist im Container vorhanden. Beispiel:
 Erste Analyse eines Binaries dauert länger (Ghidra-Import).
 
 Updates: Version in `.mcp.json` und hier anheben, Skill aus `morluto/rea` (`.agents/skills/reverse-engineer-anything`) neu kopieren.
+
+## Finanz-Cockpit (`finanzen/`)
+Lokales Python-Tool (nur lesend) für Konten, Depots, Krypto und Immobilie – siehe `finanzen/README.md`.
+Echte Finanzdaten, Zugangsdaten und Berichte gehören **nie** ins Repo (liegen in `~/.finanzen`).
+Tests: `cd finanzen && python3 -m pytest -q`. Monatsbesprechung: Nutzer lädt `bericht-JJJJ-MM.json` hoch.

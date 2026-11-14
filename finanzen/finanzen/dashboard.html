@@ -1,0 +1,358 @@
+<title>Haushaltsbilanz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
+<style>
+/* Layout: Bilanzkopf (Nettovermögen) → Kennzahlen-Leiste → Hinweise neben Vermögensverlauf → Cashflow & Kategorien → Detailtabellen */
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #eef1f5; --line: #dde2e9;
+  --fg: #141a22; --fg-2: #4a5563; --muted: #6f7a88; --accent: #0f5c6e;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --good: #1a7f37; --good-bg: #e3f4e8; --warn: #9a5b00; --warn-bg: #fdf0d5;
+  --crit: #b42318; --crit-bg: #fde7e4; --info-bg: #e4eef6; --info: #1d4f80;
+  --font-display: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1318; --surface: #171c23; --surface-2: #1f252e; --line: #2b333e;
+  --fg: #eef1f5; --fg-2: #b9c2cd; --muted: #8b96a3; --accent: #5fb7c9;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --good: #4cc26b; --good-bg: #16301f; --warn: #e5a83a; --warn-bg: #33270f;
+  --crit: #f07a6c; --crit-bg: #3a1a17; --info-bg: #17293a; --info: #8cbbe8; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1318; --surface: #171c23; --surface-2: #1f252e; --line: #2b333e;
+  --fg: #eef1f5; --fg-2: #b9c2cd; --muted: #8b96a3; --accent: #5fb7c9;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --good: #4cc26b; --good-bg: #16301f; --warn: #e5a83a; --warn-bg: #33270f;
+  --crit: #f07a6c; --crit-bg: #3a1a17; --info-bg: #17293a; --info: #8cbbe8; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0 }
+h2 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums }
+.eyebrow { font-size: .72rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600 }
+.muted { color: var(--muted) }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0 }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px }
+
+/* Bilanzkopf */
+.kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; padding-bottom: 4px }
+.kopf h1 { font-size: clamp(2.2rem, 5.5vw, 3.6rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05 }
+.kopf .delta { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; color: var(--fg-2) }
+.demo { display: inline-block; background: var(--warn-bg); color: var(--warn); border-radius: 999px; padding: 2px 10px; font-size: .78rem; font-weight: 600; margin-left: 8px; vertical-align: middle }
+.stand { text-align: right; color: var(--muted); font-size: .85rem }
+.up { color: var(--good) } .down { color: var(--crit) }
+
+/* Kennzahlen */
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: 10px }
+.kpi { padding: 14px 18px; border-left: 1px solid var(--line); min-width: 0 }
+.kpi:first-child { border-left: 0 }
+.kpi .wert { font-family: var(--font-num); font-size: 1.3rem; font-weight: 500; margin-top: 2px; white-space: nowrap }
+.kpi .sub { font-size: .8rem; color: var(--muted) }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 1px }
+
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px }
+.grid-2b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px }
+
+/* Aufteilung */
+.balken { display: flex; height: 14px; gap: 2px; border-radius: 4px; overflow: hidden; margin: 6px 0 10px }
+.balken span { display: block; height: 100% }
+.legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .82rem; color: var(--fg-2) }
+
+/* Hinweise */
+.hinweise { display: grid; gap: 10px; max-height: 640px; overflow: auto; padding-right: 2px }
+.hinweis { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 12px 14px; border-radius: 8px; background: var(--surface-2) }
+.hinweis h3 { font-family: var(--font-body); font-size: .95rem; font-weight: 600 }
+.hinweis p { margin: 0; color: var(--fg-2); font-size: .88rem; grid-column: 2 }
+.chip { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; align-self: start; white-space: nowrap }
+.chip.warnung { background: var(--crit-bg); color: var(--crit) }
+.chip.spartipp { background: var(--warn-bg); color: var(--warn) }
+.chip.investment { background: var(--info-bg); color: var(--info) }
+.chip.info { background: var(--surface); color: var(--fg-2); border: 1px solid var(--line) }
+.chip.gut { background: var(--good-bg); color: var(--good) }
+.wirkung { font-family: var(--font-num); font-size: .8rem; color: var(--good) }
+.filter { display: flex; gap: 6px; flex-wrap: wrap }
+.filter button, .seg button { font: 500 .8rem var(--font-body); color: var(--fg-2); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; cursor: pointer }
+.filter button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+/* Charts */
+.chart { position: relative; width: 100% }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible }
+.chart text { fill: var(--muted); font: 11px var(--font-num) }
+.chart .grid { stroke: var(--line); stroke-width: 1 }
+.chart .axis { stroke: var(--line) }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); padding: 8px 10px; border-radius: 6px; font-size: .8rem; line-height: 1.45; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); z-index: 2 }
+.tip b { font-family: var(--font-body) }
+.tip .num { font-size: .78rem }
+
+/* Kategorien */
+.kat { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 5.5rem; gap: 6px 12px; align-items: center; font-size: .86rem }
+.kat .bar { position: relative; height: 12px; background: var(--surface-2); border-radius: 0 4px 4px 0 }
+.kat .bar i { position: absolute; inset: 0 auto 0 0; background: var(--s2); border-radius: 0 4px 4px 0 }
+.kat .bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); opacity: .55 }
+.kat .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.kat .betrag { text-align: right }
+
+/* Tabellen */
+.tabelle { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: .86rem }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line) }
+td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top }
+tr:last-child td { border-bottom: 0 }
+td.r, th.r { text-align: right }
+.sumrow td { font-weight: 600; border-top: 1px solid var(--fg-2) }
+.klein { font-size: .78rem; color: var(--muted) }
+@media (max-width: 600px) { .opt { display: none } }
+footer { color: var(--muted); font-size: .8rem; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+
+@media (max-width: 900px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .kpi { border-left: 0; border-top: 1px solid var(--line) }
+  .kpi:nth-child(-n+2) { border-top: 0 }
+  .kpi:nth-child(even) { border-left: 1px solid var(--line) }
+  .kpi:last-child { grid-column: 1 / -1; border-left: 0 }
+  .grid-2, .grid-2b { grid-template-columns: minmax(0, 1fr) }
+  .stand { text-align: left }
+}
+@media (max-width: 480px) { .kat { grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 4.8rem } }
+@media (prefers-reduced-motion: no-preference) { .balken span, .kat .bar i { transition: width .3s ease } }
+</style>
+
+<div class="wrap">
+  <header class="kopf">
+    <div>
+      <div class="eyebrow">Nettovermögen des Haushalts <span id="demo-flag"></span></div>
+      <h1 class="num" id="netto">–</h1>
+      <div class="delta num" id="netto-delta"></div>
+    </div>
+    <div class="stand" id="stand"></div>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="Kennzahlen"></section>
+
+  <section class="grid-2">
+    <div class="panel">
+      <div class="panel-head"><h2>Vermögensverlauf</h2><span class="klein">Monatsende, netto nach Kredit</span></div>
+      <div class="chart" id="chart-verlauf"></div>
+      <div class="eyebrow" style="margin-top:14px">Aufteilung heute</div>
+      <div class="balken" id="aufteilung" role="img" aria-label="Vermögensaufteilung"></div>
+      <div class="legende" id="aufteilung-legende"></div>
+      <div class="eyebrow" style="margin-top:20px">Sparpläne</div>
+      <div class="tabelle"><table id="sparplaene"></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Hinweise <span class="muted" id="hinweis-monat" style="font-weight:600"></span></h2>
+        <div class="filter" id="hinweis-filter"></div></div>
+      <div class="hinweise" id="hinweise"></div>
+    </div>
+  </section>
+
+  <section class="grid-2b">
+    <div class="panel">
+      <div class="panel-head"><h2>Einnahmen und Ausgaben</h2><span class="klein">Monat antippen für Kategorien</span></div>
+      <div class="chart" id="chart-cashflow"></div>
+      <div class="legende" style="margin-top:8px">
+        <span><i class="dot" style="background:var(--s1)"></i>Einnahmen</span>
+        <span><i class="dot" style="background:var(--s2)"></i>Konsumausgaben</span>
+        <span><i class="dot" style="background:var(--s3)"></i>Investiert (Sparpläne, Krypto)</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Ausgaben nach Kategorie</h2><span class="klein" id="kat-monat"></span></div>
+      <div class="kat" id="kategorien"></div>
+      <div class="klein" style="margin-top:10px">Strich = Durchschnitt der drei Vormonate</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Konten und Werte</h2><div class="seg filter" id="besitzer-filter"></div></div>
+    <div class="tabelle"><table id="konten"></table></div>
+  </section>
+
+  <section class="grid-2b">
+    <div class="panel">
+      <div class="panel-head"><h2>Wiederkehrende Zahlungen</h2><span class="klein" id="abo-summe"></span></div>
+      <div class="tabelle"><table id="abos"></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Depot- und Kryptopositionen</h2><span class="klein">größte zuerst</span></div>
+      <div class="tabelle"><table id="positionen"></table></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Nur-Lesen-Zugriff · Daten liegen ausschließlich lokal · keine Anlageberatung</span>
+    <span id="fuss-stand"></span>
+  </footer>
+</div>
+
+<script id="daten" type="application/json">/*__DATEN__*/</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("daten").textContent);
+  const $ = (id) => document.getElementById(id);
+  const eur = (x, d = 0) => (x < 0 ? "−" : "") + Math.abs(x).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }) + " €";
+  const kurz = (x) => Math.abs(x) >= 1e6 ? (x / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mio" : Math.abs(x) >= 1000 ? Math.round(x / 1000).toLocaleString("de-DE") + " Tsd" : Math.round(x).toString();
+  const MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+  const MONL = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  const mon = (m) => MON[+m.slice(5, 7) - 1] + " " + m.slice(2, 4);
+  const monL = (m) => MONL[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const NS = "http://www.w3.org/2000/svg";
+  const KL = [["Liquidität", "--s1"], ["Wertpapiere", "--s2"], ["Krypto", "--s3"], ["Immobilie", "--s4"]];
+
+  // Kopf
+  const v = D.verlauf, jetzt = v[v.length - 1];
+  $("netto").textContent = eur(jetzt.netto);
+  const delta = (alt, label) => { if (!alt) return ""; const d = jetzt.netto - alt.netto;
+    return `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : ""}${eur(d)}</span><span class="muted">${label}</span>`; };
+  $("netto-delta").innerHTML = `<span>${delta(v[v.length - 2], "zum Vormonat")}</span><span>${delta(v[0], "seit " + mon(v[0].monat))}</span>`;
+  if (D.demo) $("demo-flag").innerHTML = '<span class="demo">Beispieldaten</span>';
+  const st = new Date(D.erstellt).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
+  $("stand").innerHTML = `Stand ${st}<br>Bericht für ${monL(D.monat)}`;
+  $("fuss-stand").textContent = `Erstellt am ${st}`;
+
+  // Kennzahlen
+  const cfm = D.cashflow.find((c) => c.monat === D.monat) || D.cashflow[D.cashflow.length - 1];
+  const immNetto = jetzt["Immobilie"] + jetzt["Kredite"];
+  const kpi = [
+    ["Liquidität", jetzt["Liquidität"], "Giro, Tagesgeld", "--s1"],
+    ["Wertpapiere", jetzt["Wertpapiere"], "Depots", "--s2"],
+    ["Krypto", jetzt["Krypto"], "Börsen und Bison", "--s3"],
+    ["Immobilie netto", immNetto, `Restschuld ${eur(-jetzt["Kredite"])}`, "--s4"],
+  ];
+  $("kpis").innerHTML = kpi.map(([l, w, s, c]) => `<div class="kpi"><div class="eyebrow"><i class="dot" style="background:var(${c})"></i>${l}</div><div class="wert">${eur(w)}</div><div class="sub">${s}</div></div>`).join("") +
+    `<div class="kpi"><div class="eyebrow">Sparquote ${MONL[+D.monat.slice(5) - 1]}</div><div class="wert">${cfm.sparquote == null ? "–" : Math.round(cfm.sparquote) + " %"}</div><div class="sub">Überschuss ${eur(cfm.ueberschuss)}</div></div>`;
+
+  // Aufteilung (Immobilie netto)
+  const teile = [["Liquidität", jetzt["Liquidität"], "--s1"], ["Wertpapiere", jetzt["Wertpapiere"], "--s2"], ["Krypto", jetzt["Krypto"], "--s3"], ["Immobilie netto", immNetto, "--s4"]].filter((t) => t[1] > 0);
+  const summe = teile.reduce((a, t) => a + t[1], 0);
+  $("aufteilung").innerHTML = teile.map(([l, w, c]) => `<span title="${l}: ${eur(w)}" style="width:${(w / summe * 100).toFixed(2)}%;background:var(${c})"></span>`).join("");
+  $("aufteilung-legende").innerHTML = teile.map(([l, w, c]) => `<span><i class="dot" style="background:var(${c})"></i>${l} <span class="num">${Math.round(w / summe * 100)} %</span></span>`).join("");
+
+  // Hilfen für SVG
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+  function ticks(max, n = 4) { const roh = max / n, p = Math.pow(10, Math.floor(Math.log10(roh || 1))); const s = [1, 2, 2.5, 5, 10].map((f) => f * p).find((f) => f >= roh); const out = []; for (let t = 0; t <= max + 1e-9; t += s) out.push(t); if (out[out.length - 1] < max) out.push(out[out.length - 1] + s); return out; }
+  function tipp(box, html, x, y) { let t = box.querySelector(".tip"); if (!t) { t = document.createElement("div"); t.className = "tip"; box.appendChild(t); } t.innerHTML = html; t.hidden = false; const w = box.clientWidth; t.style.left = Math.min(Math.max(x, 90), w - 90) + "px"; t.style.top = y + "px"; }
+  function weg(box) { const t = box.querySelector(".tip"); if (t) t.hidden = true; }
+
+  // Vermögensverlauf (Linie, eine Achse)
+  function verlauf() {
+    const box = $("chart-verlauf"); box.innerHTML = "";
+    const W = Math.max(box.clientWidth, 300), H = 230, L = 56, R = 14, T = 12, B = 26;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Nettovermögen pro Monat" }, box);
+    const werte = v.map((p) => p.netto), lo0 = Math.min(...werte), hi0 = Math.max(...werte);
+    const tk = ticks(hi0 - lo0 || hi0, 4), schritt = tk[1] - tk[0];
+    const lo = Math.floor(lo0 / schritt) * schritt, hi = Math.max(lo + tk[tk.length - 1], Math.ceil(hi0 / schritt) * schritt);
+    const x = (i) => L + (W - L - R) * (v.length === 1 ? 0.5 : i / (v.length - 1));
+    const y = (w) => T + (H - T - B) * (1 - (w - lo) / (hi - lo || 1));
+    for (let t = lo; t <= hi + 1e-6; t += schritt) { el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), class: "grid" }, svg); el("text", { x: L - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = kurz(t); }
+    const jede = Math.ceil(v.length / Math.floor((W - L) / 64));
+    v.forEach((p, i) => { if ((v.length - 1 - i) % jede === 0) el("text", { x: x(i), y: H - 6, "text-anchor": "middle" }, svg).textContent = mon(p.monat); });
+    const pfad = v.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.netto).toFixed(1)}`).join("");
+    el("path", { d: `${pfad}L${x(v.length - 1)},${H - B}L${x(0)},${H - B}Z`, fill: "var(--s1)", "fill-opacity": ".10" }, svg);
+    el("path", { d: pfad, fill: "none", stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    el("circle", { cx: x(v.length - 1), cy: y(jetzt.netto), r: 4.5, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    const kreuz = el("line", { y1: T, y2: H - B, stroke: "var(--fg-2)", "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
+    const punkt = el("circle", { r: 4.5, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg);
+    const flaeche = el("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" }, svg);
+    const zeige = (ev) => { const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * W / r.width; const i = Math.max(0, Math.min(v.length - 1, Math.round((px - L) / ((W - L - R) / Math.max(1, v.length - 1))))); const p = v[i];
+      kreuz.setAttribute("x1", x(i)); kreuz.setAttribute("x2", x(i)); kreuz.setAttribute("visibility", "visible"); punkt.setAttribute("cx", x(i)); punkt.setAttribute("cy", y(p.netto)); punkt.setAttribute("visibility", "visible");
+      tipp(box, `<b>${monL(p.monat)}</b><br><span class="num">Netto ${eur(p.netto)}</span><br>` + KL.map(([k]) => `<span class="num">${k} ${eur(p[k])}</span>`).join("<br>") + `<br><span class="num">Kredite ${eur(p.Kredite)}</span>`, x(i) * r.width / W, y(p.netto) * r.height / H); };
+    flaeche.addEventListener("pointermove", zeige); flaeche.addEventListener("pointerdown", zeige);
+    flaeche.addEventListener("pointerleave", () => { kreuz.setAttribute("visibility", "hidden"); punkt.setAttribute("visibility", "hidden"); weg(box); });
+  }
+
+  // Cashflow (gruppierte Balken)
+  let gewaehlt = D.monat;
+  function cashflow() {
+    const box = $("chart-cashflow"); box.innerHTML = "";
+    const cf = D.cashflow, W = Math.max(box.clientWidth, 300), H = 230, L = 46, R = 6, T = 12, B = 26;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Einnahmen, Ausgaben und Investitionen pro Monat" }, box);
+    const max = Math.max(...cf.map((c) => Math.max(c.einnahmen, c.ausgaben, c.investiert)));
+    const tk = ticks(max, 4), top = tk[tk.length - 1];
+    const y = (w) => T + (H - T - B) * (1 - Math.max(0, w) / top);
+    tk.forEach((t) => { el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), class: "grid" }, svg); el("text", { x: L - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = kurz(t); });
+    const slot = (W - L - R) / cf.length, bw = Math.max(3, Math.min(12, (slot - 8) / 3 - 2));
+    const jede = Math.ceil(cf.length / Math.floor((W - L) / 46));
+    cf.forEach((c, i) => {
+      const x0 = L + i * slot + (slot - (bw * 3 + 4)) / 2;
+      if (c.monat === gewaehlt) el("rect", { x: L + i * slot + 1, y: T - 6, width: slot - 2, height: H - T - B + 6, rx: 4, fill: "var(--surface-2)" }, svg);
+      [["einnahmen", "--s1"], ["ausgaben", "--s2"], ["investiert", "--s3"]].forEach(([k, col], j) => {
+        const h = Math.max(0, H - B - y(c[k])); if (h <= 0) return;
+        const r = Math.min(4, bw / 2, h), x1 = x0 + j * (bw + 2), y1 = y(c[k]);
+        el("path", { d: `M${x1},${H - B}V${y1 + r}Q${x1},${y1} ${x1 + r},${y1}H${x1 + bw - r}Q${x1 + bw},${y1} ${x1 + bw},${y1 + r}V${H - B}Z`, fill: `var(${col})` }, svg);
+      });
+      if ((cf.length - 1 - i) % jede === 0) el("text", { x: L + i * slot + slot / 2, y: H - 6, "text-anchor": "middle" }, svg).textContent = mon(c.monat);
+      const hit = el("rect", { x: L + i * slot, y: T, width: slot, height: H - T - B, fill: "transparent", style: "cursor:pointer", tabindex: 0, "aria-label": monL(c.monat) }, svg);
+      const zeige = () => { const r = svg.getBoundingClientRect(); tipp(box, `<b>${monL(c.monat)}</b><br><span class="num">Einnahmen ${eur(c.einnahmen)}</span><br><span class="num">Ausgaben ${eur(c.ausgaben)}</span><br><span class="num">Investiert ${eur(c.investiert)}</span><br><span class="num">Sparquote ${c.sparquote == null ? "–" : Math.round(c.sparquote) + " %"}</span>`, (L + i * slot + slot / 2) * r.width / W, y(Math.max(c.einnahmen, c.ausgaben)) * r.height / H); };
+      hit.addEventListener("pointerenter", zeige); hit.addEventListener("pointerleave", () => weg(box));
+      const waehle = () => { gewaehlt = c.monat; cashflow(); kategorien(); };
+      hit.addEventListener("click", waehle); hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); waehle(); } });
+    });
+  }
+
+  // Kategorien
+  function kategorien() {
+    const cf = D.cashflow, i = cf.findIndex((c) => c.monat === gewaehlt), c = cf[i];
+    const vor = cf.slice(Math.max(0, i - 3), i);
+    $("kat-monat").textContent = monL(c.monat) + " · " + eur(c.ausgaben);
+    const namen = Object.keys(c.kategorien);
+    const schnitt = (k) => vor.length ? vor.reduce((a, x) => a + (x.kategorien[k] || 0), 0) / vor.length : null;
+    const max = Math.max(...namen.map((k) => Math.max(c.kategorien[k], schnitt(k) || 0)), 1);
+    $("kategorien").innerHTML = namen.map((k) => { const w = c.kategorien[k], s = schnitt(k);
+      return `<div class="name" title="${esc(k)}">${esc(k)}</div><div class="bar"><i style="width:${(w / max * 100).toFixed(1)}%"></i>${s != null ? `<b style="left:${(s / max * 100).toFixed(1)}%" title="Ø ${eur(s)}"></b>` : ""}</div><div class="betrag num">${eur(w)}</div>`; }).join("") || '<div class="muted">Keine Ausgaben in diesem Monat.</div>';
+  }
+
+  // Hinweise
+  const ARTEN = { alle: "Alle", warnung: "Warnung", spartipp: "Spartipp", investment: "Investment", info: "Info", gut: "Gut" };
+  let filter = "alle";
+  function hinweise() {
+    $("hinweis-monat").textContent = "· " + monL(D.monat);
+    const vorhanden = ["alle", ...Object.keys(ARTEN).filter((a) => D.hinweise.some((h) => h.art === a))];
+    $("hinweis-filter").innerHTML = vorhanden.map((a) => `<button type="button" id="hf-${a}" aria-pressed="${a === filter}" data-a="${a}">${ARTEN[a]}</button>`).join("");
+    $("hinweis-filter").querySelectorAll("button").forEach((b) => b.onclick = () => { filter = b.dataset.a; hinweise(); });
+    $("hinweise").innerHTML = D.hinweise.filter((h) => filter === "alle" || h.art === filter).map((h) =>
+      `<article class="hinweis"><span class="chip ${h.art}">${ARTEN[h.art]}</span><h3>${esc(h.titel)}</h3><p>${esc(h.text)}${h.wirkung_jahr ? `<br><span class="wirkung">≈ ${eur(h.wirkung_jahr)} pro Jahr</span>` : ""}</p></article>`).join("");
+  }
+
+  // Konten
+  const TYP = { giro: "Girokonto", tagesgeld: "Tagesgeld", kreditkarte: "Kreditkarte", depot: "Depot", krypto: "Krypto", immobilie: "Immobilie", kredit: "Darlehen" };
+  let besitzer = "alle";
+  function konten() {
+    const alle = ["alle", ...new Set(D.konten.map((k) => k.besitzer))];
+    $("besitzer-filter").innerHTML = alle.map((b) => `<button type="button" id="bf-${esc(b).replace(/\s/g, "-")}" aria-pressed="${b === besitzer}" data-b="${esc(b)}">${b === "alle" ? "Alle" : esc(b[0].toUpperCase() + b.slice(1))}</button>`).join("");
+    $("besitzer-filter").querySelectorAll("button").forEach((b) => b.onclick = () => { besitzer = b.dataset.b; konten(); });
+    const liste = D.konten.filter((k) => besitzer === "alle" || k.besitzer === besitzer);
+    const sum = liste.reduce((a, k) => a + k.wert, 0);
+    $("konten").innerHTML = `<thead><tr><th>Institut</th><th>Konto</th><th class="opt">Art</th><th class="opt">Inhaber</th><th class="r">Wert</th></tr></thead><tbody>` +
+      liste.map((k) => `<tr><td>${esc(k.institut)}</td><td>${esc(k.name)}${k.iban ? `<div class="klein num">${esc(k.iban)}</div>` : ""}</td><td class="opt">${TYP[k.typ] || esc(k.typ)}</td><td class="opt">${esc(k.besitzer)}</td><td class="r num">${eur(k.wert)}</td></tr>`).join("") +
+      `<tr class="sumrow"><td colspan="2">Summe</td><td class="opt"></td><td class="opt"></td><td class="r num">${eur(sum)}</td></tr></tbody>`;
+  }
+
+  // Abos und Positionen
+  const abos = D.abos;
+  $("abo-summe").textContent = abos.length ? `${eur(abos.reduce((a, x) => a + x.pro_jahr, 0))} pro Jahr` : "";
+  $("abos").innerHTML = abos.length ? `<thead><tr><th>Empfänger</th><th class="opt">Rhythmus</th><th class="r">Betrag</th><th class="r">pro Jahr</th></tr></thead><tbody>` +
+    abos.map((a) => `<tr><td>${esc(a.name)}<div class="klein">${esc(a.kategorie)}</div></td><td class="opt">${a.rhythmus}</td><td class="r num">${eur(a.betrag, 2)}</td><td class="r num">${eur(a.pro_jahr)}</td></tr>`).join("") + "</tbody>"
+    : '<tbody><tr><td class="muted">Noch keine wiederkehrenden Zahlungen erkannt (braucht mindestens drei Monate Umsätze).</td></tr></tbody>';
+  const pos = D.positionen.slice(0, 14);
+  $("positionen").innerHTML = pos.length ? `<thead><tr><th>Wert</th><th class="opt">Ort</th><th class="r">Bestand</th><th class="r">Rendite</th></tr></thead><tbody>` +
+    pos.map((p) => `<tr><td>${esc(p.name)}<div class="klein num">${esc(p.symbol)}</div></td><td class="opt">${esc(p.institut)}</td><td class="r num">${eur(p.wert)}</td><td class="r num ${p.rendite == null ? "" : p.rendite >= 0 ? "up" : "down"}">${p.rendite == null ? "–" : (p.rendite >= 0 ? "+" : "") + p.rendite.toFixed(1).replace(".", ",") + " %"}</td></tr>`).join("") + "</tbody>"
+    : '<tbody><tr><td class="muted">Noch keine Depot- oder Kryptobestände abgerufen.</td></tr></tbody>';
+
+  const sp = D.sparplaene || [];
+  $("sparplaene").innerHTML = sp.length ? "<tbody>" + sp.map((s) => `<tr><td>${esc(s.name)}<div class="klein">${esc(s.konto || "")}</div></td><td class="r num">${eur(s.betrag || 0)} / Monat</td></tr>`).join("") +
+    `<tr class="sumrow"><td>Summe</td><td class="r num">${eur(sp.reduce((a, s) => a + (s.betrag || 0), 0))} / Monat</td></tr></tbody>` : '<tbody><tr><td class="muted">In config.toml unter [[sparplan]] eintragen.</td></tr></tbody>';
+
+  function alles() { verlauf(); cashflow(); }
+  hinweise(); konten(); kategorien(); alles();
+  let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(alles, 120); });
+})();
+</script>

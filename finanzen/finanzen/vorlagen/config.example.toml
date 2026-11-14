@@ -1,0 +1,112 @@
+# Finanz-Cockpit – Konfiguration (liegt in ~/.finanzen/config.toml, nie ins Git!)
+# Zugangsdaten gehören NICHT hierher, sondern in secrets.toml.
+
+[haushalt]
+notgroschen_monate = 6     # Ziel: so viele Monatsausgaben liquide
+tagesgeld_zins = 2.25      # aktueller Tagesgeldzins in %, für Zinsrechnungen
+sparquote_ziel = 20        # in % der Nettoeinnahmen
+# Eigene IBANs, die nicht abgerufen werden (z. B. Bausparvertrag) – Überweisungen dorthin = Umbuchung
+eigene_ibans = []
+
+# ---------------------------------------------------------------------------
+# Konten per PSD2 (nur Lesen) – Girokonten, Gemeinschaftskonto, Tagesgeld
+# ---------------------------------------------------------------------------
+[enablebanking]
+application_id = ""                              # aus dem Enable-Banking-Kontrollzentrum
+private_key = "~/.finanzen/enablebanking.pem"    # beim Anlegen der Anwendung heruntergeladen
+redirect_url = "https://localhost/finanzen"      # genau so in der Anwendung eintragen
+
+[[bank]]
+name = "ING"
+anbieter = "enablebanking"
+aspsp = "ING"              # Name wie in `finanzen banken`
+besitzer = "gemeinsam"     # Gemeinschaftskonto
+# typen = { "DE12…" = "tagesgeld" }   # optional: Kontoart je IBAN überschreiben
+
+[[bank]]
+name = "Consorsbank"
+anbieter = "enablebanking"
+aspsp = "Consorsbank"
+besitzer = "Person A"
+
+[[bank]]
+name = "N26"
+anbieter = "enablebanking"
+aspsp = "N26"
+besitzer = "Person B"
+
+# ---------------------------------------------------------------------------
+# Depots per FinTS (PSD2 deckt keine Depots ab) – PIN wird jedes Mal abgefragt
+# ---------------------------------------------------------------------------
+[fints]
+produkt_id = ""            # kostenlose Registrierung bei der Deutschen Kreditwirtschaft
+
+[[bank]]
+name = "ING Depot"
+anbieter = "fints"
+vorlage = "ing"            # BLZ + Server sind hinterlegt
+nur_depot = true           # Konten kommen schon über PSD2
+besitzer = "gemeinsam"
+
+[[bank]]
+name = "Consorsbank Depot"
+anbieter = "fints"
+vorlage = "consorsbank"
+nur_depot = true
+besitzer = "Person A"
+
+# ---------------------------------------------------------------------------
+# Krypto-Börsen mit NUR-LESEN-API-Schlüsseln (Schlüssel in secrets.toml)
+# ---------------------------------------------------------------------------
+[[krypto]]
+name = "Coinbase"
+boerse = "coinbase"
+besitzer = "Person A"
+
+[[krypto]]
+name = "KuCoin"
+boerse = "kucoin"
+besitzer = "Person A"
+
+[[krypto]]
+name = "Bitget"
+boerse = "bitget"
+besitzer = "Person A"
+
+# ---------------------------------------------------------------------------
+# Ohne Schnittstelle: Bison hat keine API → Stückzahlen eintragen, Kurse kommen live
+# ---------------------------------------------------------------------------
+[[manuell]]
+name = "Bison"
+typ = "krypto"
+besitzer = "Person B"
+bestand = { BTC = 0.0, ETH = 0.0 }
+
+# Weitere Werte ohne API, z. B. Bausparvertrag oder Festgeld:
+# [[manuell]]
+# name = "Bausparvertrag"
+# typ = "tagesgeld"
+# wert = 8500
+
+# ---------------------------------------------------------------------------
+# Haus und Finanzierung
+# ---------------------------------------------------------------------------
+[[immobilie]]
+name = "Haus"
+marktwert = 0              # realistische Schätzung, 1× im Jahr anpassen
+restschuld = 0             # laut letztem Darlehenskontoauszug
+zins = 0.0                 # Sollzins in %
+zinsbindung_bis = "2030-12-31"
+monatsrate = 0
+bank = "Darlehensgeber"
+
+# Sparpläne (zur Übersicht; die Abbuchungen werden zusätzlich automatisch erkannt)
+[[sparplan]]
+name = "Welt-ETF"
+konto = "ING Depot"
+betrag = 0
+
+# Eigene Kategorie-Regeln: Text in Empfänger/Verwendungszweck → Kategorie
+[kategorien]
+# "Sportverein" = "Gesundheit & Sport"
+# "Tierarzt" = "Haustier"

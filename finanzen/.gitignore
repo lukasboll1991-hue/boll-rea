@@ -1,0 +1,9 @@
+# Niemals Finanzdaten oder Zugangsdaten committen
+*.db
+*.pem
+secrets.toml
+config.toml
+ausgabe/
+__pycache__/
+*.egg-info/
+.pytest_cache/
