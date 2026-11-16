@@ -44,25 +44,18 @@ def get(url):
 
 
 def fetch(domain):
-    rows, start = [], 0
-    while True:
-        code, body = get(f"{API}?q=criteria&domain={domain}&start={start}")
-        if code == 404:
-            break  # "No data found" marks the end of the pages (or no data yet)
-        if code in (401, 403):
-            raise SystemExit(json.dumps({"ok": False, "error": "auth", "status": code,
-                                         "hint": "Token abgelaufen oder ungültig: im LinkedIn Token Generator neu erzeugen."}))
-        if code != 200:
-            raise SystemExit(json.dumps({"ok": False, "error": "http", "status": code, "domain": domain}))
-        data = json.loads(body)
-        elements = data.get("elements", [])
-        for el in elements:
-            rows.extend(el.get("snapshotData", []))
-        start += len(elements)
-        total = (data.get("paging") or {}).get("total")
-        if not elements or (total is not None and start >= total):
-            break
-    return rows
+    # LinkedIn keeps several snapshot versions of a domain and returns the newest
+    # first (start=0). Older versions repeat the same rows, so read only that one.
+    code, body = get(f"{API}?q=criteria&domain={domain}&start=0")
+    if code == 404:
+        return []  # "No data found": nothing prepared for this domain yet
+    if code in (401, 403):
+        raise SystemExit(json.dumps({"ok": False, "error": "auth", "status": code,
+                                     "hint": "Token abgelaufen oder ungültig: im LinkedIn Token Generator neu erzeugen."}))
+    if code != 200:
+        raise SystemExit(json.dumps({"ok": False, "error": "http", "status": code, "domain": domain}))
+    elements = json.loads(body).get("elements", [])
+    return list(elements[0].get("snapshotData", [])) if elements else []
 
 
 def slim(domain, rows):
