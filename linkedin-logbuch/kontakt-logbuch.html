@@ -120,6 +120,30 @@ a{color:var(--accent)}
 .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
 .grid2 input,.grid2 select{min-width:0;width:100%}
 .history{list-style:none;margin:0;padding:0;font-size:.88rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.stats{display:flex;flex-direction:column;gap:18px}
+.stats-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.stats-head select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (max-width:820px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi .l{font-size:.78rem;color:var(--muted);font-weight:700}
+.kpi .n{font-family:var(--font-display);font-size:1.7rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .n small{font-size:.95rem;color:var(--muted);font-weight:600;margin-left:4px}
+.kpi .cmp{font-size:.78rem;color:var(--muted)}
+.kpi input{width:100%;font-family:var(--font-display);font-size:1.5rem;font-weight:700;border:1px dashed var(--line);border-radius:8px;padding:2px 8px;background:var(--bg);font-variant-numeric:tabular-nums}
+.tbl-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.tbl th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:9px 12px;font-weight:700;white-space:nowrap}
+.tbl td{padding:9px 12px;border-top:1px solid var(--line);white-space:nowrap}
+.tbl td.num,.tbl th.num{text-align:right}
+.tbl td.txt{white-space:normal;min-width:16em;color:var(--muted)}
+.tbl tr.hl td{background:var(--accent-soft)}
+.tbl input{width:7.5em;text-align:right;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--bg);font-variant-numeric:tabular-nums}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px}
+.sec-title{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sec-title h3{font-size:1rem}
+.tpl-grid{display:flex;flex-direction:column;gap:10px}
+.tpl-grid textarea{width:100%;min-height:90px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;resize:vertical}
 .list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.1fr) auto;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
@@ -209,6 +233,7 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
       <button type="button" data-view="list" aria-pressed="true">Liste</button>
       <button type="button" data-view="board" aria-pressed="false">Board</button>
       <button type="button" data-view="appts" aria-pressed="false">Termine</button>
+      <button type="button" data-view="stats" aria-pressed="false">Auswertung</button>
     </div>
   </div>
 
@@ -248,6 +273,7 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
   <section class="list" id="list" aria-live="polite"></section>
   <section class="board-wrap" id="boardWrap" hidden><div class="board" id="board"></div></section>
   <section class="appts" id="apptsView" hidden></section>
+  <section class="stats" id="statsView" hidden></section>
   <p class="note" id="privacy">Deine Daten sind nur für dich sichtbar. Gespeichert werden je Kontakt Name, Profil-Link, Firma, Position, Datumsangaben, Anzahl der Nachrichten und ein kurzer Auszug der letzten Nachricht. Dieses Tool sendet nichts an LinkedIn.</p>
 </div>
 
@@ -276,6 +302,21 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
     <p class="note">Ein neuer Import ersetzt die importierten Daten. Deine Notizen, Status, Wiedervorlagen und manuellen Einträge bleiben erhalten.</p>
     <div id="dangerZone"></div>
   </div>
+</dialog>
+
+<dialog id="tplDlg">
+  <form class="dlg" id="tplForm">
+    <div class="drawer-head"><h2>Nachrichten-Vorlagen</h2><button class="btn ghost small" type="button" data-close>Schließen</button></div>
+    <p class="note">Hinterlege deine Erstnachrichten A, B und C. Das Logbuch erkennt daran, welche Variante du verschickt hast, und wertet die Antworten getrennt aus. Platzhalter wie {Vorname} sind erlaubt; beim Kopieren aus einem Kontakt wird der Vorname eingesetzt.</p>
+    <div class="tpl-grid">
+      <label class="field" for="tplA"><span>Erstnachricht A</span><textarea id="tplA"></textarea></label>
+      <label class="field" for="tplB"><span>Erstnachricht B</span><textarea id="tplB"></textarea></label>
+      <label class="field" for="tplC"><span>Erstnachricht C</span><textarea id="tplC"></textarea></label>
+      <label class="field" for="tplF1"><span>Follow-up 1</span><textarea id="tplF1"></textarea></label>
+      <label class="field" for="tplF2"><span>Follow-up 2</span><textarea id="tplF2"></textarea></label>
+    </div>
+    <div class="row-end"><button class="btn primary" type="submit">Speichern</button></div>
+  </form>
 </dialog>
 
 <dialog id="addDlg">
@@ -338,9 +379,37 @@ const nowLocal = () => { const d = new Date(); return toLocalDate(d) + 'T' + pad
 const fmtDT = new Intl.DateTimeFormat('de-DE', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
 const fdt = s => { const d = new Date(s); return s && !isNaN(d) ? fmtDT.format(d) : '–'; };
 const fmtT = new Intl.DateTimeFormat('de-DE', {hour:'2-digit', minute:'2-digit'});
+const VARIANTS = ['A', 'B', 'C'];
+const TPL_KEYS = ['A', 'B', 'C', 'F1', 'F2'];
+const TPL_LABEL = {A:'Erstnachricht A', B:'Erstnachricht B', C:'Erstnachricht C', F1:'Follow-up 1', F2:'Follow-up 2'};
+function isoWeek(x){ const d = new Date(x); if(isNaN(d)) return null; const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y = t.getUTCFullYear();
+  return y + '-W' + pad(Math.ceil(((t - Date.UTC(y, 0, 1)) / DAY + 1) / 7)); }
+function weekRange(key){ const [y, w] = key.split('-W').map(Number); const jan4 = new Date(y, 0, 4); const day = jan4.getDay() || 7;
+  const mon = new Date(y, 0, 4 - day + 1 + (w - 1) * 7); const sun = new Date(mon); sun.setDate(mon.getDate() + 6); return [mon, sun]; }
+const fmtDM = new Intl.DateTimeFormat('de-DE', {day:'numeric', month:'short'});
+function weekLabel(key){ const [m, s] = weekRange(key); return `KW ${+key.split('-W')[1]} · ${fmtDM.format(m)} – ${fmtDM.format(s)}`; }
+function lastWeeks(n){ const out = []; const d = new Date(); for(let i = 0; i < n; i++){ const k = isoWeek(d); if(!out.includes(k)) out.push(k); d.setDate(d.getDate() - 7); } return out; }
+const words = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+const PLACEHOLDER = new Set(['vorname', 'nachname', 'name', 'firma', 'unternehmen', 'position']);
+// Which template (A/B/C) a sent first message matches: word overlap with the template's opening.
+function classify(text, name){
+  if(!text) return null;
+  const skip = new Set(words(name));
+  const mw = words(text).filter(w => !skip.has(w)); if(mw.length < 4) return null;
+  const ms = new Set(mw); let best = null, bs = 0, second = 0;
+  for(const L of VARIANTS){ const t = state.metrics.tpl?.[L]; if(!t || !t.trim()) continue;
+    const tw = new Set(words(t).filter(w => !PLACEHOLDER.has(w)).slice(0, Math.round(mw.length * 1.3) + 3));
+    let inter = 0; for(const w of ms) if(tw.has(w)) inter++;
+    const score = 2 * inter / (ms.size + tw.size);
+    if(score > bs){ second = bs; bs = score; best = L; } else if(score > second) second = score; }
+  return bs >= 0.45 && bs - second >= 0.08 ? best : null;
+}
+function fillTpl(t, c){ const first = (c.n || '').split(' ')[0] || ''; const last = (c.n || '').split(' ').slice(1).join(' ');
+  return String(t || '').replace(/\{\s*vorname\s*\}/gi, first).replace(/\{\s*nachname\s*\}/gi, last).replace(/\{\s*(firma|unternehmen)\s*\}/gi, c.co || '').replace(/\{\s*position\s*\}/gi, c.po || ''); }
 const AUTO = {due:'Fällig', turn:'Du bist dran', waiting:'Wartet auf Antwort', never:'Nie angeschrieben'};
 
-const state = { demo:true, contacts:[], notes:{}, meta:null, filter:'due', scope:'conn', phase:null, view:'list', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
+const state = { metrics:{views:{}, impressions:{}, tpl:{}}, posts:[], statsWeek:null, demo:true, contacts:[], notes:{}, meta:null, filter:'due', scope:'conn', phase:null, view:'list', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
 
 // ---------- demo data (examples only) ----------
 function demoContacts(){
@@ -383,6 +452,8 @@ async function loadAll(){
       state.contacts = snaps.flatMap(s => s.exists ? (s.data().contacts || []) : []);
       state.meta = meta; state.demo = false;
     }
+    const mt = await db.doc(base + '/metrics').get();
+    if(mt.exists){ const d = mt.data(); state.metrics = {views:{...(d.views || {})}, impressions:{...(d.impressions || {})}, tpl:{...(d.tpl || {})}}; }
     const s = await db.doc(base + '/settings').get();
     if(s.exists && s.data().followDays) state.followDays = s.data().followDays;
     await loadSync();
@@ -406,8 +477,10 @@ async function loadSync(){
     state.sync = meta;
     if(state.meta?.importedAt && state.meta.importedAt > meta.fetchedAt) return; // a newer manual import wins
     const snaps = await Promise.all((meta.chunks || []).map(id => db.doc('sync/' + id).get()));
-    const p = {conn:[], msg:[], inv:[]};
-    for(const s of snaps) if(s.exists){ const d = s.data(); for(const k of ['conn','msg','inv']) p[k].push(...(d[k] || [])); }
+    const p = {conn:[], msg:[], inv:[], posts:[]};
+    for(const s of snaps) if(s.exists){ const d = s.data(); for(const k of ['conn','msg','inv','posts']) p[k].push(...(d[k] || [])); }
+    state.posts = p.posts.map(r => ({k:keyOf(r['SHARELINK'] || r['DATE'] || ''), date:parseDate(r['DATE']), url:r['SHARELINK'] || '', text:String(r['SHARECOMMENTARY'] || '').replace(/"/g, '').replace(/\s+/g, ' ').trim().slice(0, 140)}))
+      .filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date)).map((x, i) => ({...x, nr:i + 1}));
     if(!p.conn.length && !p.msg.length && !p.inv.length) return;
     findMe(p);
     state.contacts = aggregate(p, p.me);
@@ -432,6 +505,9 @@ function saveNote(k, data){
   queues[k] = (queues[k] || Promise.resolve()).then(() => notesCol().doc(k).set(data)).catch(e => toast(errText(e)));
 }
 function patchNote(k, patch){ saveNote(k, {...(state.notes[k] || {}), ...patch}); }
+let metricsQ = Promise.resolve();
+function saveMetrics(){ if(!db || state.demo) return; const data = JSON.parse(JSON.stringify(state.metrics));
+  metricsQ = metricsQ.then(() => db.doc(base + '/metrics').set(data)).catch(e => toast(errText(e))); }
 let settingsQ = Promise.resolve();
 function saveSettings(){ if(!db) return; settingsQ = settingsQ.then(() => db.doc(base + '/settings').set({followDays: state.followDays})).catch(e => toast(errText(e))); }
 
@@ -458,7 +534,9 @@ function view(c){
   const followDue = n.follow && n.follow <= todayISO();
   const firstMsg = !!c.con && !c.sc && !logs.length && !lastIn && !closed && phase !== 'later' && !state.demo;
   const due = followDue || apptPast || firstMsg || (auto === 'waiting' && !closed && phase !== 'later' && daysOut != null && daysOut >= state.followDays);
-  return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length, phase, phaseManual:!!manual, appt, apptUpcoming, apptPast, firstMsg};
+  return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length, phase, phaseManual:!!manual, appt, apptUpcoming, apptPast, firstMsg,
+    variantAuto:classify(c.ft, c.n), get variant(){ return n.variant === 'none' ? null : (n.variant || this.variantAuto); },
+    firstBooked:[n.appt, ...(n.apptLog || [])].filter(a => a && (a.bookedAt || a.at)).map(a => a.bookedAt || a.at).sort()[0] || null};
 }
 function matches(v, f){
   if(f === 'all') return true; if(f === 'due') return v.due;
@@ -503,7 +581,9 @@ function render(){
   document.querySelectorAll('.seg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
     if(b.dataset.view === 'appts') b.textContent = 'Termine' + (apptViews.length ? ` (${apptViews.length})` : ''); });
   $('#filters').hidden = state.view !== 'list'; $('#phases').hidden = state.view !== 'list';
-  $('#list').hidden = state.view !== 'list'; $('#boardWrap').hidden = state.view !== 'board'; $('#apptsView').hidden = state.view !== 'appts';
+  $('#list').hidden = state.view !== 'list'; $('#boardWrap').hidden = state.view !== 'board'; $('#apptsView').hidden = state.view !== 'appts'; $('#statsView').hidden = state.view !== 'stats';
+  document.querySelector('.toolbar').hidden = state.view === 'stats';
+  if(state.view === 'stats'){ const ae = document.activeElement; if(!(ae && $('#statsView').contains(ae) && ae.tagName === 'INPUT')) renderStats(everyone); if(state.open) renderDrawer(false); return; }
   if(state.view === 'board'){ renderBoard(views.filter(hit)); if(state.open) renderDrawer(false); return; }
   if(state.view === 'appts'){ renderAppts(apptViews.filter(hit)); if(state.open) renderDrawer(false); return; }
   let vs = views.filter(v => matches(v, state.filter) && (!state.phase || v.phase === state.phase) && hit(v));
@@ -548,6 +628,56 @@ function renderAppts(vs){
       return `<div class="appt-item" data-k="${esc(v.c.k)}" tabindex="0" role="button" aria-label="${esc(v.c.n)} öffnen"><span class="when">${esc(fdt(a.at))}</span>
         <div class="what"><div class="name">${esc(v.c.n)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div><span class="tag phase">${esc(PHASE_LABEL[v.phase])}</span></div>`; }).join('')}</div></div>`; }).join('');
 }
+function weekStats(all, wk){
+  const inW = x => x && isoWeek(x) === wk;
+  const first = all.filter(v => inW(v.c.fo));
+  const by = {}; for(const L of [...VARIANTS, '?']) by[L] = {sent:0, replied:0};
+  for(const v of first){ const L = v.variant || '?'; by[L].sent++; if(v.c.fr) by[L].replied++; }
+  return {newConn:all.filter(v => inW(v.c.con)).length, firstSent:first.length, replied:first.filter(v => v.c.fr).length,
+    booked:all.filter(v => inW(v.firstBooked)).length, views:state.metrics.views[wk], by};
+}
+const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '–';
+function renderStats(all){
+  // Default to the last completed week: LinkedIn's data lags a day or two behind.
+  const weeks = lastWeeks(12); if(!state.statsWeek || !weeks.includes(state.statsWeek)) state.statsWeek = weeks[1];
+  const wk = state.statsWeek, prev = isoWeek(weekRange(wk)[0].getTime() - 3 * DAY);
+  const cur = weekStats(all, wk), pre = weekStats(all, prev);
+  const cmp = (a, b) => `Vorwoche: ${b ?? '–'}`;
+  const noTpl = !VARIANTS.some(L => (state.metrics.tpl[L] || '').trim());
+  // variant table: selected week and all time
+  const allBy = {}; for(const L of [...VARIANTS, '?']) allBy[L] = {sent:0, replied:0};
+  for(const v of all.filter(v => v.c.fo)){ const L = v.variant || '?'; allBy[L].sent++; if(v.c.fr) allBy[L].replied++; }
+  const maxRate = Math.max(1, ...Object.values(allBy).map(x => x.sent ? x.replied / x.sent : 0));
+  const vRows = [...VARIANTS, '?'].map(L => `<tr><td><strong>${L === '?' ? 'Nicht zugeordnet' : 'Variante ' + L}</strong></td>
+    <td class="num">${cur.by[L].sent}</td><td class="num">${cur.by[L].replied}</td><td class="num">${pct(cur.by[L].replied, cur.by[L].sent)}</td>
+    <td class="num">${allBy[L].sent}</td><td class="num">${allBy[L].replied}</td>
+    <td class="num"><span class="bar" style="width:${allBy[L].sent ? Math.round(allBy[L].replied / allBy[L].sent / maxRate * 60) : 0}px"></span>${pct(allBy[L].replied, allBy[L].sent)}</td></tr>`).join('');
+  const [wm, ws] = weekRange(wk); const wFrom = toLocalDate(wm), wTo = toLocalDate(ws);
+  const pRows = state.posts.slice().reverse().map(p => { const d = toLocalDate(new Date(p.date)); const hl = d >= wFrom && d <= wTo;
+    return `<tr class="${hl ? 'hl' : ''}"><td><strong>Beitrag ${p.nr}</strong></td><td class="mono">${esc(fdate(p.date))}</td><td class="txt">${esc(p.text || '–')}</td>
+      <td class="num"><input type="number" min="0" inputmode="numeric" data-imp="${esc(p.k)}" value="${esc(state.metrics.impressions[p.k] ?? '')}" aria-label="Impressions Beitrag ${p.nr}"></td>
+      <td>${safeUrl(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Öffnen</a>` : ''}</td></tr>`; }).join('');
+  const trend = weeks.slice(0, 8).map(w => { const s = weekStats(all, w); return `<tr class="${w === wk ? 'hl' : ''}"><td>${esc(weekLabel(w))}</td>
+    <td class="num">${s.views ?? '–'}</td><td class="num">${s.newConn}</td><td class="num">${s.firstSent}</td><td class="num">${s.replied}</td><td class="num">${pct(s.replied, s.firstSent)}</td><td class="num">${s.booked}</td></tr>`; }).join('');
+  $('#statsView').innerHTML = `
+    <div class="stats-head"><label class="inline" for="statsWeek"><select id="statsWeek">${weeks.map(w => `<option value="${w}" ${w === wk ? 'selected' : ''}>${esc(weekLabel(w))}</option>`).join('')}</select></label>
+      <button class="btn small" type="button" id="tplBtn">Vorlagen A/B/C bearbeiten</button></div>
+    ${noTpl ? '<div class="banner"><p><strong>Noch keine Vorlagen hinterlegt.</strong> Trag deine Erstnachrichten A, B und C ein, dann ordnet das Logbuch deine verschickten Nachrichten automatisch zu.</p><button class="btn primary small" type="button" id="tplBtn2">Vorlagen eintragen</button></div>' : ''}
+    <div class="kpis">
+      <div class="kpi"><span class="l">Profilaufrufe</span><input type="number" min="0" inputmode="numeric" id="viewsIn" value="${esc(cur.views ?? '')}" placeholder="eintragen" aria-label="Profilaufrufe dieser Woche"><span class="cmp">${cmp(0, pre.views)}</span></div>
+      <div class="kpi"><span class="l">Neue Kontakte</span><span class="n">${cur.newConn}</span><span class="cmp">${cmp(0, pre.newConn)}</span></div>
+      <div class="kpi"><span class="l">Erstnachrichten gesendet</span><span class="n">${cur.firstSent}</span><span class="cmp">${cmp(0, pre.firstSent)}</span></div>
+      <div class="kpi"><span class="l">Antworten auf Erstnachricht</span><span class="n">${cur.replied}<small>${pct(cur.replied, cur.firstSent)}</small></span><span class="cmp">${cmp(0, pre.replied)}</span></div>
+      <div class="kpi"><span class="l">Gebuchte Erstgespräche</span><span class="n">${cur.booked}</span><span class="cmp">${cmp(0, pre.booked)}</span></div>
+    </div>
+    <div><div class="sec-title"><h3>Antworten nach Variante</h3><span class="note">Gezählt werden Erstnachrichten dieser Woche und ob danach eine Antwort kam, egal wann.</span></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Variante</th><th class="num">Gesendet</th><th class="num">Antworten</th><th class="num">Quote</th><th class="num">Gesamt gesendet</th><th class="num">Gesamt Antworten</th><th class="num">Gesamt Quote</th></tr></thead><tbody>${vRows}</tbody></table></div></div>
+    <div><div class="sec-title"><h3>Beiträge</h3><span class="note">${state.posts.length ? 'Aus LinkedIn, ältester ist Beitrag 1. Impressions trägst du selbst ein; die Schnittstelle liefert sie nicht.' : 'Noch keine Beiträge abgeglichen. Sie kommen mit dem nächsten Morgen-Abgleich.'}</span></div>
+      ${state.posts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Beitrag</th><th>Datum</th><th>Anfang</th><th class="num">Impressions</th><th></th></tr></thead><tbody>${pRows}</tbody></table></div>` : ''}</div>
+    <div><div class="sec-title"><h3>Verlauf</h3></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Woche</th><th class="num">Profilaufrufe</th><th class="num">Neue Kontakte</th><th class="num">Erstnachrichten</th><th class="num">Antworten</th><th class="num">Quote</th><th class="num">Erstgespräche</th></tr></thead><tbody>${trend}</tbody></table></div></div>`;
+}
+function openTpl(){ for(const k of TPL_KEYS) $('#tpl' + k).value = state.metrics.tpl[k] || ''; $('#tplDlg').showModal(); }
 function pillFor(v){
   if(v.apptPast) return '<span class="pill due">Nachbereiten</span>';
   if(v.firstMsg && !v.followDue) return '<span class="pill due">1. Nachricht</span>';
@@ -588,6 +718,13 @@ function renderDrawer(force){
       <dt>Du hast geschrieben</dt><dd>${v.sent ? `${v.sent}× · zuletzt ${esc(fdate(v.lastOut))} (${esc(rel(v.lastOut))})` : 'noch nie'}</dd>
       <dt>Antworten</dt><dd>${c.rc ? `${c.rc}× · zuletzt ${esc(fdate(v.lastIn))} (${esc(rel(v.lastIn))})` : 'keine'}</dd>
     </dl>
+    <div class="field"><span>Erstnachricht</span>
+      ${c.fo ? `<div class="inline"><span>${esc(fdate(c.fo))} · ${c.fr ? 'Antwort am ' + esc(fdate(c.fr)) : 'noch keine Antwort'}</span></div>` : '<span class="note">Noch keine Erstnachricht im LinkedIn-Abgleich.</span>'}
+      <div class="inline"><label for="variantSel" class="note">Variante</label><select id="variantSel" style="border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 8px">
+        <option value="" ${!n.variant ? 'selected' : ''}>Automatisch${c.fo ? ' (' + (v.variantAuto ? v.variantAuto : 'nicht erkannt') + ')' : ''}</option>
+        ${VARIANTS.map(L => `<option value="${L}" ${n.variant === L ? 'selected' : ''}>${L}</option>`).join('')}<option value="none" ${n.variant === 'none' ? 'selected' : ''}>Keine Vorlage</option></select></div>
+      ${TPL_KEYS.some(k => (state.metrics.tpl[k] || '').trim()) ? `<div class="chips">${TPL_KEYS.filter(k => (state.metrics.tpl[k] || '').trim()).map(k => `<button class="btn small" type="button" data-copytpl="${k}">${esc(TPL_LABEL[k])} kopieren</button>`).join('')}</div>` : ''}
+    </div>
     ${c.sn ? `<div class="field"><span>Letzte Nachricht im Export · ${c.sd === 'in' ? 'von ' + esc(c.n.split(' ')[0]) : 'von dir'}</span><div class="snippet">${esc(c.sn)}</div></div>` : ''}
     ${v.apptPast ? `<div class="debrief"><p>Wie lief der Termin am ${esc(fdt(v.appt.at))}?</p>
       <div class="chips"><button class="btn small" type="button" data-outcome="offer">Angebot / In Klärung</button><button class="btn small" type="button" data-outcome="interested">Interessiert, weiter dran</button><button class="btn small" type="button" data-outcome="won">Kunde gewonnen</button><button class="btn small" type="button" data-outcome="later">Später</button><button class="btn small" type="button" data-outcome="lost">Kein Interesse</button><button class="btn small" type="button" data-outcome="noshow">Fand nicht statt</button></div></div>` : ''}
@@ -627,8 +764,11 @@ document.addEventListener('click', e => {
   if((t.classList.contains('row') || t.classList.contains('card') || t.classList.contains('appt-item')) && t.dataset.k){ openDrawer(t.dataset.k); return; }
   const k = state.open;
   if(t.id === 'closeDr'){ closeDrawer(); return; }
+  if(t.id === 'tplBtn' || t.id === 'tplBtn2'){ openTpl(); return; }
+  if(t.dataset.copytpl && k){ const c = findView(k)?.c; const txt = fillTpl(state.metrics.tpl[t.dataset.copytpl], c || {});
+    navigator.clipboard?.writeText(txt).then(() => toast('Kopiert. In LinkedIn einfügen und anpassen.'), () => toast('Kopieren nicht möglich. Text bitte aus den Vorlagen übernehmen.')); return; }
   if(t.dataset.outcome && k){ const n = state.notes[k] || {}; const o = t.dataset.outcome;
-    const log = [...(n.apptLog || []), {at:n.appt?.at, kind:n.appt?.kind, outcome:o}];
+    const log = [...(n.apptLog || []), {at:n.appt?.at, kind:n.appt?.kind, outcome:o, bookedAt:n.appt?.bookedAt || null}];
     const p = {appt:null, apptLog:log}; if(o !== 'noshow') p.status = o; else p.status = 'interested';
     patchNote(k, p); toast(o === 'noshow' ? 'Vermerkt. Trag einen neuen Termin ein.' : 'Phase aktualisiert'); render(); renderDrawer(true);
     if(o === 'noshow') setTimeout(() => $('#apptAt')?.focus(), 0); return; }
@@ -655,13 +795,19 @@ board.addEventListener('dragleave', e => { const col = e.target.closest('.col');
 board.addEventListener('drop', e => { const col = e.target.closest('.col'); if(!col) return; e.preventDefault(); col.classList.remove('over');
   const k = e.dataTransfer.getData('text/plain'); if(!k) return; const ph = col.dataset.col;
   const v = findView(k); if(!v || v.phase === ph) return; patchNote(k, {status: ph}); toast(`${v.c.n}: ${PHASE_LABEL[ph]}`); render(); });
-try{ const sv = localStorage.getItem('kl-view'); if(['list', 'board', 'appts'].includes(sv)) state.view = sv; }catch{}
+try{ const sv = localStorage.getItem('kl-view'); if(['list', 'board', 'appts', 'stats'].includes(sv)) state.view = sv; }catch{}
 document.addEventListener('change', e => {
   const k = state.open;
+  if(e.target.id === 'variantSel' && k){ patchNote(k, {variant: e.target.value || null}); render(); renderDrawer(true); }
+  if(e.target.id === 'statsWeek'){ state.statsWeek = e.target.value; render(); }
+  if(e.target.id === 'viewsIn'){ const v = e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0);
+    if(v == null) delete state.metrics.views[state.statsWeek]; else state.metrics.views[state.statsWeek] = v; saveMetrics(); e.target.blur(); render(); }
+  if(e.target.dataset?.imp){ const v = e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0);
+    if(v == null) delete state.metrics.impressions[e.target.dataset.imp]; else state.metrics.impressions[e.target.dataset.imp] = v; saveMetrics(); toast('Gespeichert'); }
   if(e.target.id === 'phaseSel' && k){ patchNote(k, {status: e.target.value || null}); render(); renderDrawer(true); }
   if(e.target.id === 'apptAt' && k){ const at = e.target.value; const n = state.notes[k] || {};
     if(!at){ patchNote(k, {appt:null}); }
-    else { const p = {appt:{...(n.appt || {}), at, kind:$('#apptKind').value, note:$('#apptNote').value.trim()}};
+    else { const p = {appt:{...(n.appt || {}), at, kind:$('#apptKind').value, note:$('#apptNote').value.trim(), bookedAt:n.appt?.bookedAt || new Date().toISOString()}};
       const cur = LEGACY[n.status] || n.status; if(!cur || ['new', 'contacted', 'interested'].includes(cur)) p.status = 'meeting';
       patchNote(k, p); toast('Termin gespeichert'); }
     render(); renderDrawer(true); }
@@ -679,6 +825,8 @@ $('#q').addEventListener('input', e => { state.q = e.target.value; state.shown =
 $('#sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
 $('#scope').addEventListener('change', e => { state.scope = e.target.value; state.shown = 100; render(); });
 let fdT; $('#followDays').addEventListener('input', e => { const v = Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 14)); state.followDays = v; render(); clearTimeout(fdT); fdT = setTimeout(saveSettings, 800); });
+$('#tplForm').addEventListener('submit', e => { e.preventDefault();
+  for(const k of TPL_KEYS) state.metrics.tpl[k] = $('#tpl' + k).value.trim(); saveMetrics(); $('#tplDlg').close(); toast('Vorlagen gespeichert'); render(); });
 $('#addForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#addName').value.trim(); if(!name) return;
@@ -779,9 +927,10 @@ function aggregate(p, me){
     if(me && from === me){
       const others = to.filter(u => u !== me);
       others.forEach((u, i) => { const c = get(u, others.length === 1 && toNames.length === 1 ? toNames[0] : (toNames.length === to.length ? toNames[to.indexOf(u)] : ''));
-        c.sc++; if(!c.ls || d > c.ls) c.ls = d; setLast(c, d, r['CONTENT'], 'out'); });
+        c.sc++; if(!c.ls || d > c.ls) c.ls = d; setLast(c, d, r['CONTENT'], 'out');
+        if(!c.fo || d < c.fo){ c.fo = d; c.ft = String(r['CONTENT'] || '').replace(/\s+/g, ' ').trim().slice(0, 300); } });
     } else if(from || r['FROM']){
-      const c = get(from, r['FROM']); c.rc++; if(!c.lr || d > c.lr) c.lr = d; setLast(c, d, r['CONTENT'], 'in');
+      const c = get(from, r['FROM']); c.rc++; if(!c.lr || d > c.lr) c.lr = d; setLast(c, d, r['CONTENT'], 'in'); (c._in ||= []).push(d);
     }
   }
   for(const r of p.inv){
@@ -790,7 +939,8 @@ function aggregate(p, me){
     if(dir === 'OUTGOING'){ const c = get(r['INVITEEPROFILEURL'], r['TO']); if(!c.inv || d > c.inv) c.inv = d; }
     else if(dir === 'INCOMING'){ const c = get(r['INVITERPROFILEURL'], r['FROM']); if(!c.invIn || d > c.invIn) c.invIn = d; }
   }
-  return [...map.values()].filter(c => c.n || c.u).map(c => { delete c._lm; if(!c.n) c.n = c.u.split('/in/')[1] || 'Unbekannt';
+  for(const c of map.values()) if(c.fo && c._in){ const after = c._in.filter(d => d > c.fo).sort(); if(after.length) c.fr = after[0]; }
+  return [...map.values()].filter(c => c.n || c.u).map(c => { delete c._lm; delete c._in; if(!c.n) c.n = c.u.split('/in/')[1] || 'Unbekannt';
     for(const key of Object.keys(c)) if(c[key] === '' || c[key] == null) delete c[key]; return c; });
 }
 async function runImport(){
@@ -835,6 +985,7 @@ async function wipeAll(){
     await db.doc(base + '/meta').delete();
     for(const k of Object.keys(state.notes)) await notesCol().doc(k).delete();
     await db.doc(base + '/settings').delete();
+    await db.doc(base + '/metrics').delete();
     state.contacts = []; state.notes = {}; state.meta = null; state.pending = null; state.demo = true; loadDemo();
     $('#importDlg').close(); render(); toast('Alle Daten gelöscht');
   }catch(e){ btn.disabled = false; btn.textContent = 'Alles löschen'; toast(errText(e)); }

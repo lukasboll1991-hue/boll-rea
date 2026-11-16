@@ -28,8 +28,11 @@ FIELDS = {
     "CONNECTIONS": ("conn", ["FIRST NAME", "LAST NAME", "URL", "COMPANY", "POSITION", "CONNECTED ON"]),
     "INBOX": ("msg", ["CONVERSATION ID", "FROM", "SENDER PROFILE URL", "TO", "RECIPIENT PROFILE URLS", "DATE", "CONTENT", "FOLDER"]),
     "INVITATIONS": ("inv", ["FROM", "TO", "SENT AT", "DIRECTION", "INVITERPROFILEURL", "INVITEEPROFILEURL"]),
+    "MEMBER_SHARE_INFO": ("posts", ["DATE", "SHARELINK", "SHARECOMMENTARY", "VISIBILITY"]),
 }
-CONTENT_CHARS = 200
+CONTENT_CHARS = 300   # enough of a message to tell the A/B/C templates apart
+POST_CHARS = 160
+OPTIONAL = {"MEMBER_SHARE_INFO"}
 
 
 def get(url):
@@ -49,6 +52,8 @@ def fetch(domain):
     code, body = get(f"{API}?q=criteria&domain={domain}&start=0")
     if code == 404:
         return []  # "No data found": nothing prepared for this domain yet
+    if code != 200 and domain in OPTIONAL:
+        return []  # posts are a nice-to-have; never block the contact sync on them
     if code in (401, 403):
         raise SystemExit(json.dumps({"ok": False, "error": "auth", "status": code,
                                      "hint": "Token abgelaufen oder ungültig: im LinkedIn Token Generator neu erzeugen."}))
@@ -66,6 +71,8 @@ def slim(domain, rows):
         row = {k: up[k] for k in keep if up.get(k) not in (None, "")}
         if "CONTENT" in row:
             row["CONTENT"] = " ".join(str(row["CONTENT"]).split())[:CONTENT_CHARS]
+        if "SHARECOMMENTARY" in row:
+            row["SHARECOMMENTARY"] = " ".join(str(row["SHARECOMMENTARY"]).split())[:POST_CHARS]
         out.append(row)
     return out
 
@@ -82,13 +89,13 @@ def main():
         sys.exit(2)
 
     run = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
-    chunks, cur, size = [], {"conn": [], "msg": [], "inv": []}, 0
-    for key in ("conn", "msg", "inv"):
+    chunks, cur, size = [], {"conn": [], "msg": [], "inv": [], "posts": []}, 0
+    for key in ("conn", "msg", "inv", "posts"):
         for row in data[key]:
             s = len(json.dumps(row, ensure_ascii=False).encode()) + 1
             if size + s > CHUNK_BYTES and size:
                 chunks.append(cur)
-                cur, size = {"conn": [], "msg": [], "inv": []}, 0
+                cur, size = {"conn": [], "msg": [], "inv": [], "posts": []}, 0
             cur[key].append(row)
             size += s
     chunks.append(cur)
