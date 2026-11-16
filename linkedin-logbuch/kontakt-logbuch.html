@@ -662,7 +662,7 @@ function renderStats(all){
       <button class="btn small" type="button" id="tplBtn">Vorlagen bearbeiten</button></div>
     ${noTpl ? '<div class="banner"><p><strong>Noch keine Vorlagen hinterlegt.</strong> Trag deine Erstnachrichten A und B ein, dann ordnet das Logbuch deine verschickten Nachrichten automatisch zu.</p><button class="btn primary small" type="button" id="tplBtn2">Vorlagen eintragen</button></div>' : ''}
     <div class="kpis">
-      <div class="kpi"><span class="l">Profilaufrufe</span><input type="number" min="0" inputmode="numeric" id="viewsIn" value="${esc(cur.views ?? '')}" placeholder="eintragen" aria-label="Profilaufrufe dieser Woche"><span class="cmp">${cmp(0, pre.views)}</span></div>
+      <div class="kpi" title="Der Wert, den LinkedIn ohne Premium zeigt: Profilaufrufe der letzten 90 Tage. Trag ihn einmal pro Woche ein."><span class="l">Profilaufrufe (letzte 90 Tage)</span><input type="number" min="0" inputmode="numeric" id="viewsIn" value="${esc(cur.views ?? '')}" placeholder="eintragen" aria-label="Profilaufrufe der letzten 90 Tage, Stand dieser Woche"><span class="cmp">${cur.views != null && pre.views != null ? `${cur.views - pre.views >= 0 ? '+' : '−'}${Math.abs(cur.views - pre.views)} zur Vorwoche` : `Vorwoche: ${pre.views ?? '–'}`}</span></div>
       <div class="kpi"><span class="l">Neue Kontakte</span><span class="n">${cur.newConn}</span><span class="cmp">${cmp(0, pre.newConn)}</span></div>
       <div class="kpi"><span class="l">Erstnachrichten gesendet</span><span class="n">${cur.firstSent}</span><span class="cmp">${cmp(0, pre.firstSent)}</span></div>
       <div class="kpi"><span class="l">Antworten auf Erstnachricht</span><span class="n">${cur.replied}<small>${pct(cur.replied, cur.firstSent)}</small></span><span class="cmp">${cmp(0, pre.replied)}</span></div>
@@ -673,7 +673,7 @@ function renderStats(all){
     <div><div class="sec-title"><h3>Beiträge</h3><span class="note">${state.posts.length ? 'Aus LinkedIn, ältester ist Beitrag 1. Impressions trägst du selbst ein; die Schnittstelle liefert sie nicht.' : 'Noch keine Beiträge abgeglichen. Sie kommen mit dem nächsten Morgen-Abgleich.'}</span></div>
       ${state.posts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Beitrag</th><th>Datum</th><th>Anfang</th><th class="num">Impressions</th><th></th></tr></thead><tbody>${pRows}</tbody></table></div>` : ''}</div>
     <div><div class="sec-title"><h3>Verlauf</h3></div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Woche</th><th class="num">Profilaufrufe</th><th class="num">Neue Kontakte</th><th class="num">Erstnachrichten</th><th class="num">Antworten</th><th class="num">Quote</th><th class="num">Erstgespräche</th></tr></thead><tbody>${trend}</tbody></table></div></div>`;
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Woche</th><th class="num">Profilaufrufe (90 T.)</th><th class="num">Neue Kontakte</th><th class="num">Erstnachrichten</th><th class="num">Antworten</th><th class="num">Quote</th><th class="num">Erstgespräche</th></tr></thead><tbody>${trend}</tbody></table></div></div>`;
 }
 function openTpl(){ for(const k of TPL_KEYS) $('#tpl' + k).value = state.metrics.tpl[k] || ''; $('#tplDlg').showModal(); }
 function pillFor(v){
