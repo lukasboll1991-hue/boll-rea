@@ -307,13 +307,11 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
 <dialog id="tplDlg">
   <form class="dlg" id="tplForm">
     <div class="drawer-head"><h2>Nachrichten-Vorlagen</h2><button class="btn ghost small" type="button" data-close>Schließen</button></div>
-    <p class="note">Hinterlege deine Erstnachrichten A, B und C. Das Logbuch erkennt daran, welche Variante du verschickt hast, und wertet die Antworten getrennt aus. Platzhalter wie {Vorname} sind erlaubt; beim Kopieren aus einem Kontakt wird der Vorname eingesetzt.</p>
+    <p class="note">Hinterlege deine Erstnachrichten A und B. Das Logbuch erkennt daran, welche Variante du verschickt hast, und wertet die Antworten getrennt aus. Platzhalter wie {Vorname} sind erlaubt; beim Kopieren aus einem Kontakt wird der Vorname eingesetzt.</p>
     <div class="tpl-grid">
       <label class="field" for="tplA"><span>Erstnachricht A</span><textarea id="tplA"></textarea></label>
       <label class="field" for="tplB"><span>Erstnachricht B</span><textarea id="tplB"></textarea></label>
-      <label class="field" for="tplC"><span>Erstnachricht C</span><textarea id="tplC"></textarea></label>
-      <label class="field" for="tplF1"><span>Follow-up 1</span><textarea id="tplF1"></textarea></label>
-      <label class="field" for="tplF2"><span>Follow-up 2</span><textarea id="tplF2"></textarea></label>
+      <label class="field" for="tplF1"><span>Follow-up</span><textarea id="tplF1"></textarea></label>
     </div>
     <div class="row-end"><button class="btn primary" type="submit">Speichern</button></div>
   </form>
@@ -379,9 +377,9 @@ const nowLocal = () => { const d = new Date(); return toLocalDate(d) + 'T' + pad
 const fmtDT = new Intl.DateTimeFormat('de-DE', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
 const fdt = s => { const d = new Date(s); return s && !isNaN(d) ? fmtDT.format(d) : '–'; };
 const fmtT = new Intl.DateTimeFormat('de-DE', {hour:'2-digit', minute:'2-digit'});
-const VARIANTS = ['A', 'B', 'C'];
-const TPL_KEYS = ['A', 'B', 'C', 'F1', 'F2'];
-const TPL_LABEL = {A:'Erstnachricht A', B:'Erstnachricht B', C:'Erstnachricht C', F1:'Follow-up 1', F2:'Follow-up 2'};
+const VARIANTS = ['A', 'B'];
+const TPL_KEYS = ['A', 'B', 'F1'];
+const TPL_LABEL = {A:'Erstnachricht A', B:'Erstnachricht B', F1:'Follow-up'};
 function isoWeek(x){ const d = new Date(x); if(isNaN(d)) return null; const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y = t.getUTCFullYear();
   return y + '-W' + pad(Math.ceil(((t - Date.UTC(y, 0, 1)) / DAY + 1) / 7)); }
@@ -392,7 +390,7 @@ function weekLabel(key){ const [m, s] = weekRange(key); return `KW ${+key.split(
 function lastWeeks(n){ const out = []; const d = new Date(); for(let i = 0; i < n; i++){ const k = isoWeek(d); if(!out.includes(k)) out.push(k); d.setDate(d.getDate() - 7); } return out; }
 const words = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length >= 3);
 const PLACEHOLDER = new Set(['vorname', 'nachname', 'name', 'firma', 'unternehmen', 'position']);
-// Which template (A/B/C) a sent first message matches: word overlap with the template's opening.
+// Which template (A/B) a sent first message matches: word overlap with the template's opening.
 function classify(text, name){
   if(!text) return null;
   const skip = new Set(words(name));
@@ -535,7 +533,7 @@ function view(c){
   const firstMsg = !!c.con && !c.sc && !logs.length && !lastIn && !closed && phase !== 'later' && !state.demo;
   const due = followDue || apptPast || firstMsg || (auto === 'waiting' && !closed && phase !== 'later' && daysOut != null && daysOut >= state.followDays);
   return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length, phase, phaseManual:!!manual, appt, apptUpcoming, apptPast, firstMsg,
-    variantAuto:classify(c.ft, c.n), get variant(){ return n.variant === 'none' ? null : (n.variant || this.variantAuto); },
+    variantAuto:classify(c.ft, c.n), get variant(){ return n.variant === 'none' ? null : (VARIANTS.includes(n.variant) ? n.variant : this.variantAuto); },
     firstBooked:[n.appt, ...(n.apptLog || [])].filter(a => a && (a.bookedAt || a.at)).map(a => a.bookedAt || a.at).sort()[0] || null};
 }
 function matches(v, f){
@@ -661,8 +659,8 @@ function renderStats(all){
     <td class="num">${s.views ?? '–'}</td><td class="num">${s.newConn}</td><td class="num">${s.firstSent}</td><td class="num">${s.replied}</td><td class="num">${pct(s.replied, s.firstSent)}</td><td class="num">${s.booked}</td></tr>`; }).join('');
   $('#statsView').innerHTML = `
     <div class="stats-head"><label class="inline" for="statsWeek"><select id="statsWeek">${weeks.map(w => `<option value="${w}" ${w === wk ? 'selected' : ''}>${esc(weekLabel(w))}</option>`).join('')}</select></label>
-      <button class="btn small" type="button" id="tplBtn">Vorlagen A/B/C bearbeiten</button></div>
-    ${noTpl ? '<div class="banner"><p><strong>Noch keine Vorlagen hinterlegt.</strong> Trag deine Erstnachrichten A, B und C ein, dann ordnet das Logbuch deine verschickten Nachrichten automatisch zu.</p><button class="btn primary small" type="button" id="tplBtn2">Vorlagen eintragen</button></div>' : ''}
+      <button class="btn small" type="button" id="tplBtn">Vorlagen bearbeiten</button></div>
+    ${noTpl ? '<div class="banner"><p><strong>Noch keine Vorlagen hinterlegt.</strong> Trag deine Erstnachrichten A und B ein, dann ordnet das Logbuch deine verschickten Nachrichten automatisch zu.</p><button class="btn primary small" type="button" id="tplBtn2">Vorlagen eintragen</button></div>' : ''}
     <div class="kpis">
       <div class="kpi"><span class="l">Profilaufrufe</span><input type="number" min="0" inputmode="numeric" id="viewsIn" value="${esc(cur.views ?? '')}" placeholder="eintragen" aria-label="Profilaufrufe dieser Woche"><span class="cmp">${cmp(0, pre.views)}</span></div>
       <div class="kpi"><span class="l">Neue Kontakte</span><span class="n">${cur.newConn}</span><span class="cmp">${cmp(0, pre.newConn)}</span></div>
