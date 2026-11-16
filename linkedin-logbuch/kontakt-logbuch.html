@@ -444,7 +444,8 @@ function allContacts(){
 function view(c){
   const n = state.notes[c.k] || {};
   const logs = (n.log || []).slice().sort(); const lastLog = logs[logs.length - 1] || null;
-  const lastOut = maxD(c.ls, c.inv, lastLog), lastIn = c.lr || null;
+  // Once connected, the invitation no longer counts as "written": the first real message is still due.
+  const lastOut = maxD(c.ls, c.con ? null : c.inv, lastLog), lastIn = c.lr || null;
   let auto = !lastOut && !lastIn ? 'never' : (lastIn && (!lastOut || lastIn >= lastOut) ? 'turn' : 'waiting');
   const daysOut = daysSince(lastOut);
   const manual = LEGACY[n.status] || n.status || null;
@@ -455,8 +456,9 @@ function view(c){
   const phase = manual || (apptUpcoming ? 'meeting' : (lastOut || lastIn ? 'contacted' : 'new'));
   const closed = phase === 'lost' || phase === 'won' || phase === 'notarget';
   const followDue = n.follow && n.follow <= todayISO();
-  const due = followDue || apptPast || (auto === 'waiting' && !closed && phase !== 'later' && daysOut != null && daysOut >= state.followDays);
-  return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length, phase, phaseManual:!!manual, appt, apptUpcoming, apptPast};
+  const firstMsg = !!c.con && !c.sc && !logs.length && !lastIn && !closed && phase !== 'later' && !state.demo;
+  const due = followDue || apptPast || firstMsg || (auto === 'waiting' && !closed && phase !== 'later' && daysOut != null && daysOut >= state.followDays);
+  return {c, n, logs, lastOut, lastIn, auto, due, followDue, sent:(c.sc || 0) + logs.length, phase, phaseManual:!!manual, appt, apptUpcoming, apptPast, firstMsg};
 }
 function matches(v, f){
   if(f === 'all') return true; if(f === 'due') return v.due;
@@ -528,6 +530,7 @@ function cardHtml(v){
   const c = v.c, sub = [c.po, c.co].filter(Boolean).join(' · ');
   const meta = v.apptPast ? '<div class="meta due">Termin nachbereiten</div>'
     : v.apptUpcoming ? `<div class="meta appt">Termin ${esc(fdt(v.appt.at))}</div>`
+    : v.firstMsg && !v.followDue ? '<div class="meta due">1. Nachricht senden</div>'
     : v.due ? `<div class="meta due">${v.followDue ? 'Wiedervorlage' : 'Nachfassen fällig'}</div>`
     : `<div class="meta">${v.lastOut ? 'Geschrieben ' + esc(rel(v.lastOut)) : 'Noch nicht angeschrieben'}</div>`;
   return `<div class="card" draggable="true" data-k="${esc(c.k)}" tabindex="0" role="button" aria-label="${esc(c.n)} öffnen"><div class="name">${esc(c.n)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}${meta}</div>`;
@@ -547,6 +550,7 @@ function renderAppts(vs){
 }
 function pillFor(v){
   if(v.apptPast) return '<span class="pill due">Nachbereiten</span>';
+  if(v.firstMsg && !v.followDue) return '<span class="pill due">1. Nachricht</span>';
   if(v.due) return `<span class="pill due">${v.followDue ? 'Wiedervorlage' : AUTO.due}</span>`;
   return `<span class="pill ${v.auto}">${AUTO[v.auto]}</span>`;
 }
