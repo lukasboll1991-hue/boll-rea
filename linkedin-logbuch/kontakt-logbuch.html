@@ -317,6 +317,14 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
   </form>
 </dialog>
 
+<dialog id="reportDlg">
+  <div class="dlg">
+    <div class="drawer-head"><h2>Wochenbericht</h2><button class="btn ghost small" type="button" data-close>Schließen</button></div>
+    <p class="note">Automatisches Kopieren ist hier nicht möglich. Markiere den Text und kopiere ihn selbst.</p>
+    <textarea id="reportOut" readonly style="width:100%;min-height:260px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font-family:var(--font-mono);font-size:.85rem" aria-label="Wochenbericht"></textarea>
+  </div>
+</dialog>
+
 <dialog id="addDlg">
   <form class="dlg" id="addForm">
     <div class="drawer-head"><h2>Kontakt hinzufügen</h2><button class="btn ghost small" type="button" data-close>Schließen</button></div>
@@ -659,7 +667,7 @@ function renderStats(all){
     <td class="num">${s.views ?? '–'}</td><td class="num">${s.newConn}</td><td class="num">${s.firstSent}</td><td class="num">${s.replied}</td><td class="num">${pct(s.replied, s.firstSent)}</td><td class="num">${s.booked}</td></tr>`; }).join('');
   $('#statsView').innerHTML = `
     <div class="stats-head"><label class="inline" for="statsWeek"><select id="statsWeek">${weeks.map(w => `<option value="${w}" ${w === wk ? 'selected' : ''}>${esc(weekLabel(w))}</option>`).join('')}</select></label>
-      <button class="btn small" type="button" id="tplBtn">Vorlagen bearbeiten</button></div>
+      <div class="inline"><button class="btn primary small" type="button" id="reportBtn">Wochenbericht kopieren</button><button class="btn small" type="button" id="tplBtn">Vorlagen bearbeiten</button></div></div>
     ${noTpl ? '<div class="banner"><p><strong>Noch keine Vorlagen hinterlegt.</strong> Trag deine Erstnachrichten A und B ein, dann ordnet das Logbuch deine verschickten Nachrichten automatisch zu.</p><button class="btn primary small" type="button" id="tplBtn2">Vorlagen eintragen</button></div>' : ''}
     <div class="kpis">
       <div class="kpi" title="Der Wert, den LinkedIn ohne Premium zeigt: Profilaufrufe der letzten 90 Tage. Trag ihn einmal pro Woche ein."><span class="l">Profilaufrufe (letzte 90 Tage)</span><input type="number" min="0" inputmode="numeric" id="viewsIn" value="${esc(cur.views ?? '')}" placeholder="eintragen" aria-label="Profilaufrufe der letzten 90 Tage, Stand dieser Woche"><span class="cmp">${cur.views != null && pre.views != null ? `${cur.views - pre.views >= 0 ? '+' : '−'}${Math.abs(cur.views - pre.views)} zur Vorwoche` : `Vorwoche: ${pre.views ?? '–'}`}</span></div>
@@ -674,6 +682,24 @@ function renderStats(all){
       ${state.posts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Beitrag</th><th>Datum</th><th>Anfang</th><th class="num">Impressions</th><th></th></tr></thead><tbody>${pRows}</tbody></table></div>` : ''}</div>
     <div><div class="sec-title"><h3>Verlauf</h3></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Woche</th><th class="num">Profilaufrufe (90 T.)</th><th class="num">Neue Kontakte</th><th class="num">Erstnachrichten</th><th class="num">Antworten</th><th class="num">Quote</th><th class="num">Erstgespräche</th></tr></thead><tbody>${trend}</tbody></table></div></div>`;
+}
+// Plain-text weekly summary to paste into another chat (e.g. the post-planning chat).
+function weekReport(){
+  const all = allContacts().map(view), wk = state.statsWeek, prev = isoWeek(weekRange(wk)[0].getTime() - 3 * DAY);
+  const cur = weekStats(all, wk), pre = weekStats(all, prev);
+  const [wm, ws] = weekRange(wk); const wFrom = toLocalDate(wm), wTo = toLocalDate(ws);
+  const lines = [`LinkedIn-Wochenbericht ${weekLabel(wk)} (Stand ${fdate(state.sync?.fetchedAt || new Date().toISOString())})`, '',
+    `- Profilaufrufe (letzte 90 Tage): ${cur.views ?? 'nicht eingetragen'}${cur.views != null && pre.views != null ? ` (${cur.views - pre.views >= 0 ? '+' : '-'}${Math.abs(cur.views - pre.views)} zur Vorwoche)` : ''}`,
+    `- Neue Kontakte: ${cur.newConn} (Vorwoche ${pre.newConn})`,
+    `- Erstnachrichten gesendet: ${cur.firstSent} (Vorwoche ${pre.firstSent})`,
+    `- Antworten auf Erstnachricht: ${cur.replied} von ${cur.firstSent} (${pct(cur.replied, cur.firstSent)})`,
+    ...VARIANTS.map(L => `  - Variante ${L}: ${cur.by[L].replied} von ${cur.by[L].sent} (${pct(cur.by[L].replied, cur.by[L].sent)})`),
+    ...(cur.by['?'].sent ? [`  - nicht zugeordnet: ${cur.by['?'].replied} von ${cur.by['?'].sent}`] : []),
+    `- Gebuchte Erstgespräche: ${cur.booked} (Vorwoche ${pre.booked})`, ''];
+  if(state.posts.length){ lines.push('Beiträge (Impressions):');
+    for(const p of state.posts.slice().reverse()){ const d = toLocalDate(new Date(p.date));
+      lines.push(`- Beitrag ${p.nr} vom ${fdate(p.date)}${d >= wFrom && d <= wTo ? ' (diese Woche)' : ''}: ${state.metrics.impressions[p.k] ?? 'nicht eingetragen'} Impressions${p.text ? ' – „' + p.text.slice(0, 60) + '…“' : ''}`); } }
+  return lines.join('\n');
 }
 function openTpl(){ for(const k of TPL_KEYS) $('#tpl' + k).value = state.metrics.tpl[k] || ''; $('#tplDlg').showModal(); }
 function pillFor(v){
@@ -763,6 +789,8 @@ document.addEventListener('click', e => {
   const k = state.open;
   if(t.id === 'closeDr'){ closeDrawer(); return; }
   if(t.id === 'tplBtn' || t.id === 'tplBtn2'){ openTpl(); return; }
+  if(t.id === 'reportBtn'){ const txt = weekReport();
+    navigator.clipboard?.writeText(txt).then(() => toast('Wochenbericht kopiert. Im Planungs-Chat einfügen.'), () => { $('#reportOut').value = txt; $('#reportDlg').showModal(); $('#reportOut').select(); }); return; }
   if(t.dataset.copytpl && k){ const c = findView(k)?.c; const txt = fillTpl(state.metrics.tpl[t.dataset.copytpl], c || {});
     navigator.clipboard?.writeText(txt).then(() => toast('Kopiert. In LinkedIn einfügen und anpassen.'), () => toast('Kopieren nicht möglich. Text bitte aus den Vorlagen übernehmen.')); return; }
   if(t.dataset.outcome && k){ const n = state.notes[k] || {}; const o = t.dataset.outcome;
