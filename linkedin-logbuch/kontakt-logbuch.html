@@ -145,7 +145,7 @@ a{color:var(--accent)}
 .tpl-grid{display:flex;flex-direction:column;gap:10px}
 .tpl-grid textarea{width:100%;min-height:90px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;resize:vertical}
 .list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.1fr) auto;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.1fr) 9.5rem;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
 .row:hover{background:var(--hover)}
 .row.head{cursor:default;background:transparent;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;padding-block:9px}
@@ -156,6 +156,11 @@ a{color:var(--accent)}
 .cell{min-width:0;font-size:.88rem}
 .cell .d{font-family:var(--font-mono);font-size:.8rem;color:var(--muted)}
 .cell .lbl{display:none}
+.act{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.copyrow{display:inline-flex;flex-wrap:wrap;gap:4px}
+@media (min-width:761px){.list.has-copy .row{grid-template-columns:minmax(0,2.2fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) 23.5rem}}
+@media (min-width:761px) and (max-width:1100px){.list.has-copy .row{grid-template-columns:minmax(0,2fr) 0 minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) 23.5rem}.list.has-copy .c-con,.list.has-copy .row.head > div:nth-child(2){visibility:hidden;overflow:hidden}}
+.btn.sugg{border-color:var(--accent);color:var(--accent)}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:.78rem;font-weight:700;white-space:nowrap}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .pill.due{color:var(--due);background:var(--due-soft)}
@@ -411,7 +416,10 @@ function classify(text, name){
     if(score > bs){ second = bs; bs = score; best = L; } else if(score > second) second = score; }
   return bs >= 0.45 && bs - second >= 0.08 ? best : null;
 }
-function fillTpl(t, c){ const first = (c.n || '').split(' ')[0] || ''; const last = (c.n || '').split(' ').slice(1).join(' ');
+// First name for templates: LinkedIn's own first-name field, else the name without academic titles.
+const TITLE = /^(dr|prof|dipl|mag|ing|med|rer|nat|phil|mba|msc|bsc|ma|ba)\b\.?[-.a-z]*$/i;
+function firstName(c){ if(c.fn) return c.fn.split(' ').filter(w => !TITLE.test(w))[0] || c.fn; return (c.n || '').split(' ').filter(w => w && !TITLE.test(w))[0] || ''; }
+function fillTpl(t, c){ const first = firstName(c); const last = (c.n || '').split(' ').filter(w => w && !TITLE.test(w)).slice(1).join(' ');
   return String(t || '').replace(/\{\s*vorname\s*\}/gi, first).replace(/\{\s*nachname\s*\}/gi, last).replace(/\{\s*(firma|unternehmen)\s*\}/gi, c.co || '').replace(/\{\s*position\s*\}/gi, c.po || ''); }
 const AUTO = {due:'Fällig', turn:'Du bist dran', waiting:'Wartet auf Antwort', never:'Nie angeschrieben'};
 
@@ -595,6 +603,7 @@ function render(){
   let vs = views.filter(v => matches(v, state.filter) && (!state.phase || v.phase === state.phase) && hit(v));
   vs = sorted(vs);
   const list = $('#list');
+  list.classList.toggle('has-copy', ['A', 'B', 'F1'].some(k => (state.metrics.tpl[k] || '').trim()));
   if(!vs.length){
     const msg = state.filter === 'due' ? 'Nichts fällig. Alle, die auf deine Nachricht warten, wurden vor weniger als ' + state.followDays + ' Tagen angeschrieben.' : 'Keine Kontakte für diese Auswahl.';
     list.innerHTML = `<div class="empty">${esc(q ? 'Keine Treffer für „' + state.q + '“.' : msg)}</div>`;
@@ -708,6 +717,14 @@ function pillFor(v){
   if(v.due) return `<span class="pill due">${v.followDue ? 'Wiedervorlage' : AUTO.due}</span>`;
   return `<span class="pill ${v.auto}">${AUTO[v.auto]}</span>`;
 }
+// Copy buttons for the templates, the suggested one highlighted: A/B for a first message, else the follow-up.
+function rowCopy(v){
+  const t = state.metrics.tpl || {}; const has = k => (t[k] || '').trim();
+  const keys = ['A', 'B', 'F1'].filter(has); if(!keys.length) return '';
+  const first = !v.c.sc && !v.logs.length;
+  const url = safeUrl(v.c.u);
+  return `<span class="copyrow">${keys.map(k => `<button class="btn small ${(first ? k !== 'F1' : k === 'F1') ? 'sugg' : ''}" type="button" data-rowcopy="${k}" data-k="${esc(v.c.k)}" title="${esc(TPL_LABEL[k])} mit Namen kopieren">${k === 'F1' ? 'Follow-up' : k}</button>`).join('')}${url ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener" title="LinkedIn-Profil öffnen">Profil</a>` : ''}</span>`;
+}
 function rowHtml(v){
   const c = v.c, n = v.n;
   const sub = [c.po, c.co].filter(Boolean).join(' · ');
@@ -718,7 +735,7 @@ function rowHtml(v){
     <div class="cell c-out"><span class="lbl">Zuletzt geschrieben</span>${esc(rel(v.lastOut))}<div class="d">${v.lastOut ? esc(fdate(v.lastOut)) : ''}</div></div>
     <div class="cell c-in"><span class="lbl">Letzte Antwort</span>${esc(rel(v.lastIn))}<div class="d">${v.lastIn ? esc(fdate(v.lastIn)) : ''}</div></div>
     <div class="cell c-st">${pillFor(v)}</div>
-    <div class="act"><button class="btn small" type="button" data-log="${esc(c.k)}" title="Heute als angeschrieben eintragen">Heute geschrieben</button></div>
+    <div class="act">${rowCopy(v)}<button class="btn small" type="button" data-log="${esc(c.k)}" title="Heute als angeschrieben eintragen">Heute geschrieben</button></div>
   </div>`;
 }
 
@@ -777,6 +794,7 @@ function renderDrawer(force){
 // ---------- events ----------
 let noteT;
 document.addEventListener('click', e => {
+  if(e.target.closest('a[href]')) return; // links (e.g. "Profil") open on their own, without opening the contact
   const t = e.target.closest('button, .row, .card, .appt-item, [data-close]'); if(!t) return;
   if(t.dataset.close !== undefined){ t.closest('dialog').close(); return; }
   if(t.dataset.log){ e.stopPropagation(); const k = t.dataset.log; const n = state.notes[k] || {};
@@ -791,6 +809,11 @@ document.addEventListener('click', e => {
   if(t.id === 'tplBtn' || t.id === 'tplBtn2'){ openTpl(); return; }
   if(t.id === 'reportBtn'){ const txt = weekReport();
     navigator.clipboard?.writeText(txt).then(() => toast('Wochenbericht kopiert. Im Planungs-Chat einfügen.'), () => { $('#reportOut').value = txt; $('#reportDlg').showModal(); $('#reportOut').select(); }); return; }
+  if(t.dataset.rowcopy){ const rk = t.dataset.k, L = t.dataset.rowcopy; const vv = findView(rk); if(!vv) return;
+    const txt = fillTpl(state.metrics.tpl[L], vv.c);
+    if(VARIANTS.includes(L) && !vv.c.sc && !vv.logs.length && !vv.n.variant) patchNote(rk, {variant: L}); // remember which first message was used
+    navigator.clipboard?.writeText(txt).then(() => toast(`${TPL_LABEL[L]} für ${firstName(vv.c) || vv.c.n} kopiert`), () => { $('#reportOut').value = txt; $('#reportDlg').showModal(); $('#reportOut').select(); });
+    return; }
   if(t.dataset.copytpl && k){ const c = findView(k)?.c; const txt = fillTpl(state.metrics.tpl[t.dataset.copytpl], c || {});
     navigator.clipboard?.writeText(txt).then(() => toast('Kopiert. In LinkedIn einfügen und anpassen.'), () => toast('Kopieren nicht möglich. Text bitte aus den Vorlagen übernehmen.')); return; }
   if(t.dataset.outcome && k){ const n = state.notes[k] || {}; const o = t.dataset.outcome;
@@ -942,7 +965,7 @@ function aggregate(p, me){
     if(!c){ c = {k, n:(name || '').trim(), u:nu, sc:0, rc:0}; map.set(k, c); } else if(!c.n && name) c.n = name.trim(); return c; };
   for(const r of p.conn){
     const name = [r['FIRST NAME'], r['LAST NAME']].filter(Boolean).join(' ').trim(); if(!name && !r['URL']) continue;
-    const c = get(r['URL'], name); c.co = (r['COMPANY'] || '').trim(); c.po = (r['POSITION'] || '').trim(); c.con = parseDate(r['CONNECTED ON']);
+    const c = get(r['URL'], name); c.fn = (r['FIRST NAME'] || '').trim(); c.co = (r['COMPANY'] || '').trim(); c.po = (r['POSITION'] || '').trim(); c.con = parseDate(r['CONNECTED ON']);
   }
   const snip = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
   const setLast = (c, d, text, dir) => { if(!c._lm || d > c._lm){ c._lm = d; c.sn = snip(text); c.sd = dir; } };
