@@ -46,21 +46,48 @@ def get(url):
     return int(code), body
 
 
+# Fields that identify the same record across LinkedIn's snapshot versions.
+IDENTITY = {
+    "CONNECTIONS": ["URL"],
+    "INBOX": ["CONVERSATION ID", "DATE", "SENDER PROFILE URL"],
+    "INVITATIONS": ["INVITERPROFILEURL", "INVITEEPROFILEURL", "SENT AT"],
+    "MEMBER_SHARE_INFO": ["SHARELINK", "DATE"],
+}
+
+
 def fetch(domain):
-    # LinkedIn keeps several snapshot versions of a domain and returns the newest
-    # first (start=0). Older versions repeat the same rows, so read only that one.
-    code, body = get(f"{API}?q=criteria&domain={domain}&start=0")
-    if code == 404:
-        return []  # "No data found": nothing prepared for this domain yet
-    if code != 200 and domain in OPTIONAL:
-        return []  # posts are a nice-to-have; never block the contact sync on them
-    if code in (401, 403):
-        raise SystemExit(json.dumps({"ok": False, "error": "auth", "status": code,
-                                     "hint": "Token abgelaufen oder ungültig: im LinkedIn Token Generator neu erzeugen."}))
-    if code != 200:
-        raise SystemExit(json.dumps({"ok": False, "error": "http", "status": code, "domain": domain}))
-    elements = json.loads(body).get("elements", [])
-    return list(elements[0].get("snapshotData", [])) if elements else []
+    # LinkedIn keeps several snapshot versions of a domain, in no reliable order
+    # (the newest is not always first). Read every version and merge the rows,
+    # dropping the duplicates that repeat between versions.
+    rows, seen, start = [], set(), 0
+    while start < 20:
+        code, body = get(f"{API}?q=criteria&domain={domain}&start={start}")
+        if code == 404:
+            break  # "No data found" ends the pages
+        if code != 200 and domain in OPTIONAL:
+            break  # posts are a nice-to-have; never block the contact sync on them
+        if code in (401, 403):
+            raise SystemExit(json.dumps({"ok": False, "error": "auth", "status": code,
+                                         "hint": "Token abgelaufen oder ungültig: im LinkedIn Token Generator neu erzeugen."}))
+        if code != 200:
+            raise SystemExit(json.dumps({"ok": False, "error": "http", "status": code, "domain": domain}))
+        data = json.loads(body)
+        elements = data.get("elements", [])
+        for el in elements:
+            for r in el.get("snapshotData", []):
+                up = {str(k).strip().upper(): v for k, v in r.items()}
+                key = tuple(str(up.get(f, "")).strip().lower().rstrip("/") for f in IDENTITY[domain])
+                if not any(key):
+                    key = tuple(sorted((k, str(v)) for k, v in up.items()))
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append(r)
+        start += max(1, len(elements))
+        total = (data.get("paging") or {}).get("total")
+        if not elements or (total is not None and start >= total):
+            break
+    return rows
 
 
 def slim(domain, rows):
