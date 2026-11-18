@@ -475,6 +475,13 @@ async function loadAll(){
     setNote('');
   }catch(e){ setNote('Deine gespeicherten Daten konnten nicht geladen werden. Lade die Seite später neu.'); }
   finally{ clearTimeout(timer); }
+  // Watch the sync record: a new morning sync (or a cached, outdated first load) reloads the LinkedIn data.
+  db.doc('sync/meta').onSnapshot(async snap => {
+    if(!snap.exists || snap.metadata.fromCache) return;
+    const m = snap.data();
+    if(state.sync && state.sync.fetchedAt === m.fetchedAt && state.source === 'sync') return;
+    await loadSync(); render();
+  }, () => {});
   notesCol().onSnapshot(snap => {
     if(state.demo){ if(!snap.size) return; state.demo = false; state.contacts = []; }
     const n = {}; snap.docs.forEach(d => n[d.id] = d.data()); state.notes = n; render();
