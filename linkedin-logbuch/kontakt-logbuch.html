@@ -221,6 +221,7 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
       <p>Wann hast du wen angeschrieben, und wer wartet auf dich? Aus deinem LinkedIn-Datenexport, mit eigenen Notizen und Wiedervorlagen.</p>
     </div>
     <div class="top-actions">
+      <button class="btn" id="syncNowBtn" type="button" hidden title="Holt sofort die neuesten Daten von LinkedIn (dauert 1–2 Minuten)">Jetzt abgleichen</button>
       <button class="btn" id="addBtn" type="button">Kontakt hinzufügen</button>
       <button class="btn primary" id="importBtn" type="button">Export importieren</button>
     </div>
@@ -480,6 +481,7 @@ async function loadAll(){
     if(!snap.exists || snap.metadata.fromCache) return;
     const m = snap.data();
     if(state.sync && state.sync.fetchedAt === m.fetchedAt && state.source === 'sync') return;
+    if(state.syncRunning){ state.syncRunning = false; clearTimeout(state.syncTimer); toast('Neuer Abgleich ist da.'); }
     await loadSync(); render();
   }, () => {});
   notesCol().onSnapshot(snap => {
@@ -507,6 +509,31 @@ async function loadSync(){
     state.contacts = aggregate(p, p.me);
     state.source = 'sync'; state.demo = false;
   }catch{ /* keep what we have */ }
+}
+// "Jetzt abgleichen": starts the daily LinkedIn sync task through the viewer's Claude Code Remote connector.
+const SYNC_TASK_ID = 'trig_01XquGZkDNtZQBYB2iJaYJxc';
+async function runSyncNow(){
+  const mcp = await window.claude?.use?.('mcp').catch(() => null);
+  if(!mcp){ toast('Von hier aus kann kein Abgleich gestartet werden. Er läuft weiter jeden Morgen um 6:47 Uhr.'); return; }
+  state.syncRunning = true; render();
+  try{
+    await mcp.callTool('Claude Code Remote', 'fire_trigger', {trigger_id: SYNC_TASK_ID});
+    toast('Abgleich gestartet. In 1–2 Minuten aktualisiert sich die Seite von selbst.');
+    clearTimeout(state.syncTimer);
+    state.syncTimer = setTimeout(() => { if(state.syncRunning){ state.syncRunning = false; render(); toast('Noch kein neuer Stand angekommen. Lade die Seite in ein paar Minuten neu.'); } }, 5 * 60 * 1000);
+  }catch(e){
+    state.syncRunning = false; render();
+    const msg = {
+      server_not_connected: 'Dafür fehlt die Verbindung „Claude Code Remote“. Füge sie in claude.ai unter Einstellungen → Konnektoren hinzu.',
+      needs_reauth: 'Die Verbindung „Claude Code Remote“ ist abgelaufen. Verbinde sie in claude.ai unter Einstellungen → Konnektoren neu.',
+      not_in_manifest: 'Du hast den Zugriff für diese Seite nicht erlaubt. Du kannst ihn im Seitenmenü unter Berechtigungen einschalten.',
+      approval_required: 'Der Abgleich braucht deine Zustimmung. Klick noch einmal und bestätige die Abfrage.',
+      blocked_by_policy: 'Deine Organisation erlaubt diese Aktion nicht.',
+      selection_required: 'Wähle in der Abfrage aus, welche Verbindung „Claude Code Remote“ genutzt werden soll, und klick dann noch einmal.',
+      tool_error: 'LinkedIn-Abgleich konnte nicht gestartet werden: ' + (e?.message || 'unbekannter Fehler'),
+    }[e?.code] || 'Unklar, ob der Abgleich gestartet wurde. Warte zwei Minuten und lade die Seite neu, bevor du es noch einmal versuchst.';
+    toast(msg);
+  }
 }
 function renderSyncNote(){
   const el = $('#syncNote'); const m = state.sync;
@@ -579,6 +606,7 @@ function sorted(vs){
 function render(){
   $('#demoBanner').hidden = !state.demo;
   renderSyncNote();
+  const snb = $('#syncNowBtn'); snb.hidden = !state.sync || !state.mcpOk; snb.disabled = !!state.syncRunning; snb.textContent = state.syncRunning ? 'Abgleich läuft …' : 'Jetzt abgleichen';
   const everyone = allContacts().map(view);
   // Without a contact list (e.g. a basic export) nobody has a connection date: show everyone.
   const hasConn = everyone.some(v => v.c.con);
@@ -814,6 +842,7 @@ document.addEventListener('click', e => {
   const k = state.open;
   if(t.id === 'closeDr'){ closeDrawer(); return; }
   if(t.id === 'tplBtn' || t.id === 'tplBtn2'){ openTpl(); return; }
+  if(t.id === 'syncNowBtn'){ if(!state.syncRunning) runSyncNow(); return; }
   if(t.id === 'reportBtn'){ const txt = weekReport();
     navigator.clipboard?.writeText(txt).then(() => toast('Wochenbericht kopiert. Im Planungs-Chat einfügen.'), () => { $('#reportOut').value = txt; $('#reportDlg').showModal(); $('#reportOut').select(); }); return; }
   if(t.dataset.rowcopy){ const rk = t.dataset.k, L = t.dataset.rowcopy; const vv = findView(rk); if(!vv) return;
@@ -1051,6 +1080,7 @@ function loadDemo(){ state.contacts = demoContacts(); state.notes = demoNotes();
 
 // ---------- start ----------
 loadDemo(); render();
+window.claude?.use?.('mcp').then(m => { state.mcpOk = !!m; render(); }).catch(() => {});
 initStore().then(ok => {
   if(!ok){ setNote('Speichern ist in dieser Ansicht nicht verfügbar. Du kannst importieren und alles ansehen, aber nach dem Neuladen ist es weg.'); return; }
   const demoC = state.contacts, demoN = state.notes;
