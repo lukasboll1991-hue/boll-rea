@@ -22,6 +22,13 @@ LOGO = Image.open(IMG / "4.jpg").convert("RGB").crop((646, 1212, 1049, 1318))
 ADS = [
     dict(key="Maschinenbediener", src="1.jpg", art=(0, 0, 1080, 960), fx=.62, fy=.45,
          title="MASCHINENBEDIENER", sub="Produktion (m/w/d) • Hamburg"),
+    dict(key="Maschinen-und-Anlagenfuehrer", src="1.jpg", art=(0, 0, 1080, 960), fx=.62, fy=.45,
+         title="MASCHINEN- UND ANLAGENFÜHRER", sub="(m/w/d) • Hamburg",
+         lines=["MASCHINEN- UND", "ANLAGENFÜHRER"],
+         badge=("STUNDENLOHN AB", "20 €"), badge_left=True,
+         reqs=["Abgeschlossene handwerkliche Ausbildung",
+               "Keine Scheu vor körperlichen Tätigkeiten in staubiger Arbeitsumgebung",
+               "Bereitschaft zur Arbeit unter wechselnden Witterungsbedingungen"]),
     dict(key="Industriemechaniker", src="2.jpg", art=(0, 0, 1080, 990), fx=.5, fy=.35,
          title="INDUSTRIEMECHANIKER", sub="(m/w/d) • Hamburg", lines=["INDUSTRIE-", "MECHANIKER"],
          badge=("STUNDENLOHN AB", "21 €"),
@@ -194,7 +201,7 @@ def rich(ad, W, H, foot_y, logo_scale, cta_size, title_size, sub_size, head, ite
     art_h = round(top + ts * .9)
     c.paste(fade(cover(load_art(ad), W, art_h, ad["fx"], ad["fy"]), bottom=min(320, art_h // 2)), (0, 0))
     b = badge(ad, badge_scale)
-    c.paste(b, (-round(8 * badge_scale) if badge_left else W - b.width + round(8 * badge_scale), badge_y), b)
+    c.paste(b, (-round(8 * badge_scale) if (badge_left or ad.get("badge_left")) else W - b.width + round(8 * badge_scale), badge_y), b)
     y = draw_title(c, ad, W // 2, top, W - 90, ts, lines)
     y = draw_sub(c, ad, W // 2, y + ss * .5, ss)
     draw_reqs(c, ad, 62, y + hs * 1.2, hs, its, 1.45, W - 124)
@@ -203,12 +210,14 @@ def rich(ad, W, H, foot_y, logo_scale, cta_size, title_size, sub_size, head, ite
 
 def make_4x5(ad):
     if ad.get("reqs"):
-        return rich(ad, 1080, 1350, 1265, 1.0, 26, 150, 54, 40, 34, 20, 1.0, min_art=620)
+        return rich(ad, 1080, 1350, 1265, 1.0, 26, 150, 54, 40, 34, 20, 1.0, min_art=560,
+                    lines=ad.get("lines") if len(ad["title"]) > 22 else None)
     return portrait(ad, 1080, 1350, 1030, 330, 1005, 120, 30, 54, 1265, 1.0, 26)
 
 def make_1x1(ad):
     if ad.get("reqs"):
-        return rich(ad, 1080, 1080, 1010, .8, 22, 120, 44, 32, 29, 10, .8, min_art=470)
+        return rich(ad, 1080, 1080, 1010, .8, 22, 120, 44, 32, 29, 10, .8, min_art=420,
+                    lines=ad.get("lines") if len(ad["title"]) > 22 else None)
     return portrait(ad, 1080, 1080, 800, 300, 770, 110, 26, 50, 1005, .85, 24)
 
 def make_9x16(ad):
