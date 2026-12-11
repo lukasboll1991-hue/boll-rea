@@ -313,11 +313,12 @@ dialog::backdrop{background:rgba(10,15,12,.45)}
 <dialog id="tplDlg">
   <form class="dlg" id="tplForm">
     <div class="drawer-head"><h2>Nachrichten-Vorlagen</h2><button class="btn ghost small" type="button" data-close>Schließen</button></div>
-    <p class="note">Hinterlege deine Erstnachrichten A und B. Das Logbuch erkennt daran, welche Variante du verschickt hast, und wertet die Antworten getrennt aus. Platzhalter wie {Vorname} sind erlaubt; beim Kopieren aus einem Kontakt wird der Vorname eingesetzt.</p>
+    <p class="note">Hinterlege deine Erstnachrichten A und B. Das Logbuch erkennt daran, welche Variante du verschickt hast, und wertet die Antworten getrennt aus. Platzhalter wie {Vorname} sind erlaubt; beim Kopieren aus einem Kontakt wird der Vorname eingesetzt. Mit {Video} setzt du den Video-Link an eine bestimmte Stelle; steht {Video} nicht im Follow-up, hängt das Logbuch den Link dort automatisch ans Ende.</p>
     <div class="tpl-grid">
       <label class="field" for="tplA"><span>Erstnachricht A</span><textarea id="tplA"></textarea></label>
       <label class="field" for="tplB"><span>Erstnachricht B</span><textarea id="tplB"></textarea></label>
       <label class="field" for="tplF1"><span>Follow-up</span><textarea id="tplF1"></textarea></label>
+      <label class="field" for="tplVideo"><span>Video-Link</span><input id="tplVideo" type="url" placeholder="https://…" style="border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px"></label>
     </div>
     <div class="row-end"><button class="btn primary" type="submit">Speichern</button></div>
   </form>
@@ -420,8 +421,13 @@ function classify(text, name){
 // First name for templates: LinkedIn's own first-name field, else the name without academic titles.
 const TITLE = /^(dr|prof|dipl|mag|ing|med|rer|nat|phil|mba|msc|bsc|ma|ba)\b\.?[-.a-z]*$/i;
 function firstName(c){ if(c.fn) return c.fn.split(' ').filter(w => !TITLE.test(w))[0] || c.fn; return (c.n || '').split(' ').filter(w => w && !TITLE.test(w))[0] || ''; }
-function fillTpl(t, c){ const first = firstName(c); const last = (c.n || '').split(' ').filter(w => w && !TITLE.test(w)).slice(1).join(' ');
-  return String(t || '').replace(/\{\s*vorname\s*\}/gi, first).replace(/\{\s*nachname\s*\}/gi, last).replace(/\{\s*(firma|unternehmen)\s*\}/gi, c.co || '').replace(/\{\s*position\s*\}/gi, c.po || ''); }
+const DEFAULT_VIDEO = 'https://betrieb-zukunft.de/#ats';
+const videoLink = () => (state.metrics.tpl.video ?? DEFAULT_VIDEO).trim();
+// Follow-up always carries the video: at {Video} if the template has it, else appended at the end.
+function fillTpl(t, c, key){ const first = firstName(c); const last = (c.n || '').split(' ').filter(w => w && !TITLE.test(w)).slice(1).join(' ');
+  const vid = videoLink(); let text = String(t || '');
+  if(key === 'F1' && vid && !/\{\s*video\s*\}/i.test(text)) text = text.replace(/\s+$/, '') + '\n\n' + vid;
+  return text.replace(/\{\s*video\s*\}/gi, vid).replace(/\{\s*vorname\s*\}/gi, first).replace(/\{\s*nachname\s*\}/gi, last).replace(/\{\s*(firma|unternehmen)\s*\}/gi, c.co || '').replace(/\{\s*position\s*\}/gi, c.po || ''); }
 const AUTO = {due:'Fällig', turn:'Du bist dran', waiting:'Wartet auf Antwort', never:'Nie angeschrieben'};
 
 const state = { metrics:{views:{}, impressions:{}, tpl:{}}, posts:[], statsWeek:null, demo:true, contacts:[], notes:{}, meta:null, filter:'due', scope:'conn', phase:null, view:'list', q:'', sort:'last', followDays:14, shown:100, open:null, pending:null };
@@ -745,7 +751,7 @@ function weekReport(){
       lines.push(`- Beitrag ${p.nr} vom ${fdate(p.date)}${d >= wFrom && d <= wTo ? ' (diese Woche)' : ''}: ${state.metrics.impressions[p.k] ?? 'nicht eingetragen'} Impressions${p.text ? ' – „' + p.text.slice(0, 60) + '…“' : ''}`); } }
   return lines.join('\n');
 }
-function openTpl(){ for(const k of TPL_KEYS) $('#tpl' + k).value = state.metrics.tpl[k] || ''; $('#tplDlg').showModal(); }
+function openTpl(){ for(const k of TPL_KEYS) $('#tpl' + k).value = state.metrics.tpl[k] || ''; $('#tplVideo').value = videoLink(); $('#tplDlg').showModal(); }
 function pillFor(v){
   if(v.apptPast) return '<span class="pill due">Nachbereiten</span>';
   if(v.firstMsg && !v.followDue) return '<span class="pill due">1. Nachricht</span>';
@@ -846,11 +852,11 @@ document.addEventListener('click', e => {
   if(t.id === 'reportBtn'){ const txt = weekReport();
     navigator.clipboard?.writeText(txt).then(() => toast('Wochenbericht kopiert. Im Planungs-Chat einfügen.'), () => { $('#reportOut').value = txt; $('#reportDlg').showModal(); $('#reportOut').select(); }); return; }
   if(t.dataset.rowcopy){ const rk = t.dataset.k, L = t.dataset.rowcopy; const vv = findView(rk); if(!vv) return;
-    const txt = fillTpl(state.metrics.tpl[L], vv.c);
+    const txt = fillTpl(state.metrics.tpl[L], vv.c, L);
     if(VARIANTS.includes(L) && !vv.c.sc && !vv.logs.length && !vv.n.variant) patchNote(rk, {variant: L}); // remember which first message was used
     navigator.clipboard?.writeText(txt).then(() => toast(`${TPL_LABEL[L]} für ${firstName(vv.c) || vv.c.n} kopiert`), () => { $('#reportOut').value = txt; $('#reportDlg').showModal(); $('#reportOut').select(); });
     return; }
-  if(t.dataset.copytpl && k){ const c = findView(k)?.c; const txt = fillTpl(state.metrics.tpl[t.dataset.copytpl], c || {});
+  if(t.dataset.copytpl && k){ const c = findView(k)?.c; const txt = fillTpl(state.metrics.tpl[t.dataset.copytpl], c || {}, t.dataset.copytpl);
     navigator.clipboard?.writeText(txt).then(() => toast('Kopiert. In LinkedIn einfügen und anpassen.'), () => toast('Kopieren nicht möglich. Text bitte aus den Vorlagen übernehmen.')); return; }
   if(t.dataset.outcome && k){ const n = state.notes[k] || {}; const o = t.dataset.outcome;
     const log = [...(n.apptLog || []), {at:n.appt?.at, kind:n.appt?.kind, outcome:o, bookedAt:n.appt?.bookedAt || null}];
@@ -911,7 +917,7 @@ $('#sort').addEventListener('change', e => { state.sort = e.target.value; render
 $('#scope').addEventListener('change', e => { state.scope = e.target.value; state.shown = 100; render(); });
 let fdT; $('#followDays').addEventListener('input', e => { const v = Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 14)); state.followDays = v; render(); clearTimeout(fdT); fdT = setTimeout(saveSettings, 800); });
 $('#tplForm').addEventListener('submit', e => { e.preventDefault();
-  for(const k of TPL_KEYS) state.metrics.tpl[k] = $('#tpl' + k).value.trim(); saveMetrics(); $('#tplDlg').close(); toast('Vorlagen gespeichert'); render(); });
+  for(const k of TPL_KEYS) state.metrics.tpl[k] = $('#tpl' + k).value.trim(); state.metrics.tpl.video = $('#tplVideo').value.trim(); saveMetrics(); $('#tplDlg').close(); toast('Vorlagen gespeichert'); render(); });
 $('#addForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#addName').value.trim(); if(!name) return;
