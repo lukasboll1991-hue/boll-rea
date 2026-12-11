@@ -759,12 +759,22 @@ function pillFor(v){
   return `<span class="pill ${v.auto}">${AUTO[v.auto]}</span>`;
 }
 // Copy buttons for the templates, the suggested one highlighted: A/B for a first message, else the follow-up.
+// The one message to send next: the follow-up once written to, else A or B.
+// A/B is the variant already chosen for this contact, otherwise a fixed 50/50 split by contact.
+function recommendedTpl(v){
+  const t = state.metrics.tpl || {}; const has = k => !!(t[k] || '').trim();
+  if(v.c.sc || v.logs.length) return has('F1') ? 'F1' : null;
+  if(VARIANTS.includes(v.n.variant) && has(v.n.variant)) return v.n.variant;
+  let h = 0; for(const ch of v.c.k) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const pref = h % 2 ? 'B' : 'A', other = pref === 'A' ? 'B' : 'A';
+  return has(pref) ? pref : (has(other) ? other : null);
+}
 function rowCopy(v){
   const t = state.metrics.tpl || {}; const has = k => (t[k] || '').trim();
   const keys = ['A', 'B', 'F1'].filter(has); if(!keys.length) return '';
-  const first = !v.c.sc && !v.logs.length;
+  const rec = recommendedTpl(v);
   const url = safeUrl(v.c.u);
-  return `<span class="copyrow">${keys.map(k => `<button class="btn small ${(first ? k !== 'F1' : k === 'F1') ? 'sugg' : ''}" type="button" data-rowcopy="${k}" data-k="${esc(v.c.k)}" title="${esc(TPL_LABEL[k])} mit Namen kopieren">${k === 'F1' ? 'Follow-up' : k}</button>`).join('')}${url ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener" title="LinkedIn-Profil öffnen">Profil</a>` : ''}</span>`;
+  return `<span class="copyrow">${keys.map(k => `<button class="btn small ${k === rec ? 'sugg' : ''}" type="button" data-rowcopy="${k}" data-k="${esc(v.c.k)}"${k === rec ? ' data-recommended="true"' : ''} title="${esc(TPL_LABEL[k])} mit Namen kopieren${k === rec ? ' (empfohlen)' : ''}" aria-label="${esc(TPL_LABEL[k])} kopieren${k === rec ? ', empfohlen' : ''}">${k === 'F1' ? 'Follow-up' : k}${k === rec ? ' ★' : ''}</button>`).join('')}${url ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener" title="LinkedIn-Profil öffnen">Profil</a>` : ''}</span>`;
 }
 function rowHtml(v){
   const c = v.c, n = v.n;
