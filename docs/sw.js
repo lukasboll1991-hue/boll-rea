@@ -1,5 +1,5 @@
 // Offline-Unterstützung: Dateien aus dem Cache liefern und im Hintergrund aktualisieren.
-const CACHE = 'haushalt-v2';
+const CACHE = 'haushalt-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
