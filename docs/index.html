@@ -227,7 +227,10 @@ const sum = l => l.reduce((a, i) => a + mon(i), 0);
 const accounts = () => S.accounts;
 const account = id => S.accounts.find(a => a.id === id) || null;
 const defAcc = () => S.accounts.find(a => a.def) || S.accounts[0];
-const accOf = (i, shared) => (i.acc && account(i.acc)) ? i.acc : shared ? defAcc().id : '';
+// Gemeinsame Posten können auch vom eigenen Konto einer Person abgehen: acc = "own:<Personen-ID>".
+const ownIdx = a => (typeof a === 'string' && a.startsWith('own:')) ? S.persons.findIndex(p => p.id === a.slice(4)) : -1;
+const accOf = (i, shared) => (i.acc && account(i.acc)) ? i.acc : shared ? (ownIdx(i.acc) >= 0 ? i.acc : defAcc().id) : '';
+const accName = a => ownIdx(a) >= 0 ? `Konto ${S.persons[ownIdx(a)].name}` : account(a).name;
 const fixedTr = (a, p) => (typeof a.tr[p.id] === 'number' ? a.tr[p.id] : null);
 
 // Je Rücklage: Sparrate, daraus bezahlte Quartals-/Jahreskosten (auf den Monat gerechnet) und das Konto,
@@ -259,10 +262,16 @@ function calc() {
     tin += inc; tfix += fix; tsave += sv;
   });
   c.shares = shares(S.persons.map((_, n) => c[`p${n}.income`]));
+  // paid: gemeinsame Posten, die vom eigenen Konto einer Person abgehen; comp[k][n]: Ausgleich von k an n.
   let shared = 0;
+  const paid = S.persons.map(() => 0), comp = S.persons.map(() => S.persons.map(() => 0));
   S.shared.forEach((g, n) => {
     c[`s${n}`] = sum(g.items); shared += c[`s${n}`];
-    g.items.forEach(i => { const a = accOf(i, true), m = mon(i); S.persons.forEach((_, k) => { need[a][k] += m * c.shares[k]; }); });
+    g.items.forEach(i => {
+      const a = accOf(i, true), m = mon(i), o = ownIdx(a);
+      if (o >= 0) { paid[o] += m; S.persons.forEach((_, k) => { if (k !== o) comp[k][o] += m * c.shares[k]; }); }
+      else S.persons.forEach((_, k) => { need[a][k] += m * c.shares[k]; });
+    });
   });
   // Überweisung je Person und Konto: fester Betrag oder automatisch der Bedarf.
   let tsurp = 0, tpuf = 0;
@@ -272,8 +281,11 @@ function calc() {
       const fx = fixedTr(a, p), v = fx === null ? need[a.id][n] : fx;
       c[`p${n}.to.${a.id}`] = v; c[`p${n}.need.${a.id}`] = need[a.id][n]; tr += v;
     });
-    c[`p${n}.tr`] = tr; c[`p${n}.out`] = tr + c[`p${n}.own`]; c[`p${n}.stay`] = c[`p${n}.income`] - tr;
-    c[`p${n}.surplus`] = c[`p${n}.income`] - tr - c[`p${n}.own`]; tsurp += c[`p${n}.surplus`];
+    let give = 0, get = 0;
+    S.persons.forEach((_, j) => { c[`p${n}.give.${j}`] = comp[n][j]; give += comp[n][j]; get += comp[j][n]; });
+    tr += give; c[`p${n}.own`] += paid[n]; c[`p${n}.get`] = get;
+    c[`p${n}.tr`] = tr; c[`p${n}.out`] = tr + c[`p${n}.own`]; c[`p${n}.stay`] = c[`p${n}.income`] - tr + get;
+    c[`p${n}.surplus`] = c[`p${n}.income`] - tr - c[`p${n}.own`] + get; tsurp += c[`p${n}.surplus`];
     c[`p${n}.share`] = shared * c.shares[n];
   });
   accs.forEach(a => {
@@ -303,7 +315,7 @@ function refresh() {
     const ref = el.dataset.acclbl, i = find(ref), sh = ref.startsWith('s:'), r = i && linked(i);
     if (!i) return;
     if (r) { const a = accOf(r.item, false); el.textContent = `Konto: ${a ? account(a).name : 'Konto ' + r.person.name} (über die Rücklage)`; }
-    else { const a = accOf(i, sh); el.textContent = `Konto: ${a ? account(a).name : 'eigenes Konto'}`; }
+    else { const a = accOf(i, sh); el.textContent = `Konto: ${a ? accName(a) : 'eigenes Konto'}`; }
   });
   document.querySelectorAll('[data-share]').forEach(el => {
     el.textContent = (c.shares[+el.dataset.share] * 100).toFixed(1).replace('.', ',') + ' %';
@@ -347,6 +359,7 @@ function rows(path) {
       ${path.endsWith(':income') || linked(i) ? '' : `<select class="txt lnk" data-acc="${ref}" aria-label="Konto">
         <option value="">Konto: ${esc(path.startsWith('s:') ? defAcc().name : 'eigenes Konto')}</option>
         ${accounts().filter(a => !(path.startsWith('s:') && a.def)).map(a => `<option value="${a.id}" ${i.acc === a.id ? 'selected' : ''}>Konto: ${esc(a.name)}</option>`).join('')}
+        ${path.startsWith('s:') ? S.persons.map(q => `<option value="own:${q.id}" ${i.acc === 'own:' + q.id ? 'selected' : ''}>Konto: Konto ${esc(q.name)}</option>`).join('') : ''}
       </select>`}
       ${periodic(i) && !path.endsWith(':save') && !path.endsWith(':income') ? `<select class="txt lnk" data-link="${ref}" aria-label="Bezahlt aus">
         <option value="">Bezahlt aus: Monatsbudget (anteilig)</option>
@@ -394,6 +407,8 @@ function reservesCard() {
 function planCard(n) {
   return `<section class="card"><h2>Überweisungsplan pro Monat <b data-k="p${n}.tr"></b></h2>
     ${accounts().map(a => `<div class="kv"><span>${esc(a.name)}</span><span data-k="p${n}.to.${a.id}"></span></div>`).join('')}
+    ${S.persons.map((q, j) => calc()[`p${n}.give.${j}`] > 0.004 ? `<div class="kv"><span>Ausgleich an Konto ${esc(q.name)}</span><span data-k="p${n}.give.${j}"></span></div>` : '').join('')}
+    ${calc()[`p${n}.get`] > 0.004 ? `<div class="kv"><span>Ausgleich erhalten</span><span data-k="p${n}.get"></span></div>` : ''}
     <div class="kv total"><span>Bleibt auf eigenem Konto</span><span data-k="p${n}.stay"></span></div>
     <p class="note">Die Beträge stellst du im Reiter „Konten“ ein.</p></section>`;
 }
@@ -405,7 +420,7 @@ function postings() {
     p.fix.forEach(i => put(accOf(i, false) || `own${n}`, i, accOf(i, false) ? p.name : ''));
     p.save.forEach(i => put(accOf(i, false) || `own${n}`, i, accOf(i, false) ? p.name : '', !!accOf(i, false)));
   });
-  S.shared.forEach(g => g.items.forEach(i => put(accOf(i, true), i, '')));
+  S.shared.forEach(g => g.items.forEach(i => { const a = accOf(i, true), o = ownIdx(a); put(o >= 0 ? `own${o}` : a, i, o >= 0 ? 'gemeinsam' : ''); }));
   Object.values(box).forEach(l => l.sort((x, y) => y.m - x.m));
   // Kosten, die aus einer Rücklage bezahlt werden, hängen am Konto der Rücklage.
   reserveStats().forEach(x => x.items.forEach(i => (box[x.key] = box[x.key] || []).push({ n: i.name, m: perYear(i) / 12, res: x.r.name })));
@@ -475,7 +490,8 @@ const views = {
     ${S.persons.map((p, n) => `<section class="card"><h2>${esc(p.name)} <b data-k="p${n}.surplus"></b></h2>
       <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
       <div class="kv"><span>Überweisungen auf Konten</span><span>${fmt(-c[`p${n}.tr`])}</span></div>
-      <div class="kv"><span>Posten vom eigenen Konto</span><span>${fmt(-c[`p${n}.own`])}</span></div></section>`).join('')}
+      <div class="kv"><span>Posten vom eigenen Konto</span><span>${fmt(-c[`p${n}.own`])}</span></div>
+      ${c[`p${n}.get`] > 0.004 ? `<div class="kv"><span>Ausgleich für gemeinsame Posten</span><span>${fmt(c[`p${n}.get`])}</span></div>` : ''}</section>`).join('')}
     ${accountsSummary()}${reservesCard()}`;
   },
   person(n) {
@@ -489,6 +505,7 @@ const views = {
       <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
       <div class="kv"><span>Überweisungen auf Konten</span><span data-k="p${n}.tr"></span></div>
       <div class="kv"><span>Posten vom eigenen Konto</span><span data-k="p${n}.own"></span></div>
+      ${calc()[`p${n}.get`] > 0.004 ? `<div class="kv"><span>Ausgleich für gemeinsame Posten</span><span data-k="p${n}.get"></span></div>` : ''}
       <div class="kv total"><span>Überschuss</span><span data-k="p${n}.surplus"></span></div></section>`;
   },
   gk() {
@@ -517,6 +534,7 @@ const views = {
       <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
       <div class="kv"><span>Überweisungen auf Konten</span><span data-k="p${n}.tr"></span></div>
       <div class="kv"><span>Posten vom eigenen Konto</span><span data-k="p${n}.own"></span></div>
+      ${c[`p${n}.get`] > 0.004 ? `<div class="kv"><span>Ausgleich für gemeinsame Posten</span><span data-k="p${n}.get"></span></div>` : ''}
       <div class="kv total"><span>Frei pro Monat</span><span data-k="p${n}.surplus"></span></div>
       ${reserveLines(`own${n}`)}${postList(box[`own${n}`])}</section>`).join('')}`;
   },

@@ -1,5 +1,5 @@
 // Offline-Unterstützung: zuerst aus dem Netz laden (immer aktuelle Version), ohne Netz aus dem Cache.
-const CACHE = 'haushalt-v11';
+const CACHE = 'haushalt-v12';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
