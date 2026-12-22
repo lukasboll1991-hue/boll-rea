@@ -269,7 +269,7 @@ function calc() {
     c[`s${n}`] = sum(g.items); shared += c[`s${n}`];
     g.items.forEach(i => {
       const a = accOf(i, true), m = mon(i), o = ownIdx(a);
-      if (o >= 0) { paid[o] += m; S.persons.forEach((_, k) => { if (k !== o) comp[k][o] += m * c.shares[k]; }); }
+      if (o >= 0) { paid[o] += m; if (!S.noComp) S.persons.forEach((_, k) => { if (k !== o) comp[k][o] += m * c.shares[k]; }); }
       else S.persons.forEach((_, k) => { need[a][k] += m * c.shares[k]; });
     });
   });
@@ -455,7 +455,12 @@ function splitCard() {
     ${S.persons.map((p, n) => `<div class="res"><div class="hd"><span>${esc(p.name)} <span class="sub" data-share="${n}"></span></span>
         ${sp.mode === 'custom' ? `<div class="amt"><input class="pct" inputmode="decimal" placeholder="0" data-pct="${n}" value="${plain(+sp.pct[n] || 0)}"><span>Teile</span></div>` : `<span data-k="p${n}.share"></span>`}</div>
       ${sp.mode === 'custom' ? `<div class="ln"><span>Anteil an den gemeinsamen Kosten</span><span data-k="p${n}.share"></span></div>` : ''}</div>`).join('')}
-    <p class="note">Nach dieser Aufteilung berechnet die App den Bedarf je Person auf den Konten.</p></section>`;
+    <p class="note">Nach dieser Aufteilung berechnet die App den Bedarf je Person auf den Konten.</p>
+    <div class="res"><div class="hd"><span>Ausgleich zwischen euren Konten</span>
+      <button class="chip ${S.noComp ? '' : 'on'}" data-act="comp">${S.noComp ? 'aus' : 'an'}</button></div>
+      <div class="sub">${S.noComp
+        ? 'Aus: Wer einen gemeinsamen Posten vom eigenen Konto zahlt, trägt ihn allein.'
+        : 'An: Zahlt jemand einen gemeinsamen Posten vom eigenen Konto, überweist die andere Person ihren Anteil.'}</div></div></section>`;
 }
 
 const COLORS = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#65a30d', '#dc2626', '#475569', '#ca8a04'];
@@ -667,6 +672,7 @@ document.addEventListener('click', async e => {
     const sp = split(); sp.mode = t.dataset.m;
     if (sp.mode === 'custom' && !sp.pct.some(x => +x)) sp.pct = calc().shares.map(x => Math.round(x * 100));
   }
+  else if (a === 'comp') { S.noComp = !S.noComp; }
   else if (a === 'add') { listOf(t.dataset.path).push(it('Neuer Posten')); }
   else if (a === 'addacc') { accounts().push({ id: 'a' + (++uid), name: 'Neues Konto', tr: {} }); }
   else if (a === 'delacc') {
