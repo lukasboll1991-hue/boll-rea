@@ -101,6 +101,9 @@ details.res[open] summary span:first-child::before{content:'▾ '}
 .btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--line)}
 .btn.danger{background:transparent;color:var(--neg);border:1.5px solid var(--line)}
 .mode{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.gear{border:0;background:transparent;padding:4px;color:var(--mute);cursor:pointer;flex:none;line-height:0}
+.gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.gear.on{color:var(--accent)}
 .mode.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .note{font-size:13px;color:var(--mute);margin:6px 0 0}
 .alert{border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px;background:var(--accent-soft);color:var(--ink)}
@@ -120,7 +123,7 @@ ol{padding-left:20px;margin:6px 0}
 </style>
 </head>
 <body>
-<header><h1 id="title"></h1><div class="sum" id="hsum"></div><button class="mode" id="mode" hidden data-act="mode">Anpassen</button></header>
+<header><h1 id="title"></h1><div class="sum" id="hsum"></div><button class="mode" id="mode" hidden data-act="mode">Anpassen</button><button class="gear" id="gear" data-tab="more" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.650 1.650 0 0 0 .330 1.820l.060 .060a2 2 0 1 1-2.830 2.830l-.060-.060a1.650 1.650 0 0 0-1.820-.330 1.650 1.650 0 0 0-1 1.510V21a2 2 0 1 1-4 0v-.090a1.650 1.650 0 0 0-1.080-1.510 1.650 1.650 0 0 0-1.820 .330l-.060 .060a2 2 0 1 1-2.830-2.830l.060-.060a1.650 1.650 0 0 0 .330-1.820 1.650 1.650 0 0 0-1.510-1H3a2 2 0 1 1 0-4h.090A1.650 1.650 0 0 0 4.600 9a1.650 1.650 0 0 0-.330-1.820l-.060-.060a2 2 0 1 1 2.830-2.830l.060 .060a1.650 1.650 0 0 0 1.820 .330H9a1.650 1.650 0 0 0 1-1.510V3a2 2 0 1 1 4 0v.090a1.650 1.650 0 0 0 1 1.510 1.650 1.650 0 0 0 1.820-.330l.060-.060a2 2 0 1 1 2.830 2.830l-.060 .060a1.650 1.650 0 0 0-.330 1.820V9a1.650 1.650 0 0 0 1.510 1H21a2 2 0 1 1 0 4h-.090a1.650 1.650 0 0 0-1.510 1z"/></svg></button></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <div id="toast"></div>
@@ -134,7 +137,7 @@ const it = (name, amount = 0, extra = {}) => ({ id: 'i' + (++uid), name, amount,
 // Neutrale Vorlage ohne Beträge. Eigene Zahlen kommen über einen geteilten Link oder eine Sicherung.
 function defaults() {
   uid = 0;
-  const person = (id, name) => ({ id, name, transfer: 0,
+  const person = (id, name) => ({ id, name,
     income: [it('Gehalt')],
     fix: [it('Handy'), it('Abos')],
     save: [it('ETF-Sparplan'), it('Rücklage')] });
@@ -142,6 +145,7 @@ function defaults() {
     v: 1,
     title: 'Haushaltskasse',
     persons: [person('p1', 'Person 1'), person('p2', 'Person 2')],
+    accounts: [{ id: 'gk', name: 'Gemeinschaftskonto', def: true, tr: {} }],
     shared: [
       { id: 'g1', name: 'Darlehen / Miete', items: [it('Darlehen')] },
       { id: 'g2', name: 'Nebenkosten', items: [it('Strom'), it('Heizung'), it('Wasser'), it('Abwasser'), it('Müllabfuhr'), it('Grundsteuer')] },
@@ -162,6 +166,15 @@ function clean(d) {
   const strip = l => l.forEach(i => { if (/Sheet/.test(i.hint || '')) delete i.hint; });
   d.persons.forEach(p => [p.income, p.fix, p.save].forEach(strip));
   d.shared.forEach(g => strip(g.items));
+  // Älterer Stand: Das Gemeinschaftskonto wird ein normales Konto, bisherige Überweisungen werden feste Beträge.
+  d.accounts = Array.isArray(d.accounts) ? d.accounts : [];
+  if (!d.accounts.some(a => a.def)) {
+    const tr = {};
+    d.persons.forEach(q => { if (+q.transfer) tr[q.id] = +q.transfer; });
+    d.accounts.unshift({ id: 'gk', name: 'Gemeinschaftskonto', def: true, tr });
+  }
+  d.persons.forEach(q => { delete q.transfer; });
+  d.accounts.forEach(a => { a.tr = a.tr || {}; });
   return d;
 }
 function load() {
@@ -209,47 +222,53 @@ function shares(incomes) {
 }
 const sum = l => l.reduce((a, i) => a + mon(i), 0);
 
-// Zusätzliche Konten (z. B. Tagesgeld, Fixkostenkonto). Ohne Zuordnung gilt:
-// eigene Posten laufen über das eigene Konto, gemeinsame über das Gemeinschaftskonto.
-function accounts() { return S.accounts || (S.accounts = []); }
-const account = id => accounts().find(a => a.id === id) || null;
-const accOf = i => (i.acc && account(i.acc)) ? i.acc : '';
+// Konten: Das Standardkonto (def) trägt gemeinsame Posten ohne eigene Zuordnung;
+// eigene Posten ohne Zuordnung laufen über das eigene Konto der Person.
+const accounts = () => S.accounts;
+const account = id => S.accounts.find(a => a.id === id) || null;
+const defAcc = () => S.accounts.find(a => a.def) || S.accounts[0];
+const accOf = (i, shared) => (i.acc && account(i.acc)) ? i.acc : shared ? defAcc().id : '';
+const fixedTr = (a, p) => (typeof a.tr[p.id] === 'number' ? a.tr[p.id] : null);
 
 function calc() {
-  const c = {}, accs = accounts();
-  const N = S.persons.length;
-  let tin = 0, gkin = 0, tfix = 0, tsave = 0;
-  accs.forEach(a => { c[`a.${a.id}`] = 0; S.persons.forEach((_, n) => { c[`p${n}.to.${a.id}`] = 0; }); });
+  const c = {}, accs = accounts(), need = {};
+  accs.forEach(a => { need[a.id] = S.persons.map(() => 0); });
+  let tin = 0, tfix = 0, tsave = 0;
   S.persons.forEach((p, n) => {
-    const inc = sum(p.income), fix = sum(p.fix), sv = sum(p.save), tr = +p.transfer || 0;
-    c[`p${n}.income`] = inc; c[`p${n}.fix`] = fix; c[`p${n}.save`] = sv; c[`p${n}.transfer`] = tr;
-    [...p.fix, ...p.save].forEach(i => { const a = accOf(i); if (a) c[`p${n}.to.${a}`] += mon(i); });
-    tin += inc; gkin += tr; tfix += fix; tsave += sv;
+    const inc = sum(p.income), fix = sum(p.fix), sv = sum(p.save);
+    let own = 0;
+    [...p.fix, ...p.save].forEach(i => { const a = accOf(i, false), m = mon(i); if (a) need[a][n] += m; else own += m; });
+    c[`p${n}.income`] = inc; c[`p${n}.fix`] = fix; c[`p${n}.save`] = sv; c[`p${n}.own`] = own;
+    tin += inc; tfix += fix; tsave += sv;
   });
   c.shares = shares(S.persons.map((_, n) => c[`p${n}.income`]));
-  // Gemeinsame Posten: aufs Gemeinschaftskonto oder auf ein anderes Konto, jeweils nach Anteilen.
-  let gkout = 0, extout = 0;
-  const ext = {};
+  let shared = 0;
   S.shared.forEach((g, n) => {
-    c[`s${n}`] = sum(g.items); c[`sg${n}`] = 0;
-    g.items.forEach(i => { const a = accOf(i), m = mon(i); if (a) { ext[a] = (ext[a] || 0) + m; extout += m; } else { gkout += m; c[`sg${n}`] += m; } });
+    c[`s${n}`] = sum(g.items); shared += c[`s${n}`];
+    g.items.forEach(i => { const a = accOf(i, true), m = mon(i); S.persons.forEach((_, k) => { need[a][k] += m * c.shares[k]; }); });
   });
-  let tsurp = 0;
-  S.persons.forEach((_, n) => {
-    let mine = 0, to = 0;
-    accs.forEach(a => { const part = (ext[a.id] || 0) * c.shares[n]; mine += part; c[`p${n}.to.${a.id}`] += part; to += c[`p${n}.to.${a.id}`]; c[`a.${a.id}`] += c[`p${n}.to.${a.id}`]; });
-    const out = c[`p${n}.fix`] + c[`p${n}.save`] + c[`p${n}.transfer`] + mine;
-    c[`p${n}.out`] = out; c[`p${n}.surplus`] = c[`p${n}.income`] - out; tsurp += c[`p${n}.surplus`];
-    c[`p${n}.stay`] = c[`p${n}.income`] - c[`p${n}.transfer`] - to;
-    c[`p${n}.soll`] = gkout * c.shares[n]; c[`p${n}.diff`] = c[`p${n}.transfer`] - gkout * c.shares[n];
+  // Überweisung je Person und Konto: fester Betrag oder automatisch der Bedarf.
+  let tsurp = 0, tpuf = 0;
+  S.persons.forEach((p, n) => {
+    let tr = 0;
+    accs.forEach(a => {
+      const fx = fixedTr(a, p), v = fx === null ? need[a.id][n] : fx;
+      c[`p${n}.to.${a.id}`] = v; c[`p${n}.need.${a.id}`] = need[a.id][n]; tr += v;
+    });
+    c[`p${n}.tr`] = tr; c[`p${n}.out`] = tr + c[`p${n}.own`]; c[`p${n}.stay`] = c[`p${n}.income`] - tr;
+    c[`p${n}.surplus`] = c[`p${n}.income`] - tr - c[`p${n}.own`]; tsurp += c[`p${n}.surplus`];
+    c[`p${n}.share`] = shared * c.shares[n];
   });
-  c['gk.in'] = gkin; c['gk.out'] = gkout; c['gk.surplus'] = gkin - gkout;
-  c.sharedAll = gkout + extout;
-  c.income = tin; c.fix = tfix; c.save = tsave; c.total = tsurp + gkin - gkout;
+  accs.forEach(a => {
+    const nd = need[a.id].reduce((x, y) => x + y, 0), inn = S.persons.reduce((x, _, n) => x + c[`p${n}.to.${a.id}`], 0);
+    c[`a.${a.id}.need`] = nd; c[`a.${a.id}.in`] = inn; c[`a.${a.id}.puffer`] = inn - nd; tpuf += inn - nd;
+  });
+  c['acc.puffer'] = tpuf; c.shared = shared;
+  c.income = tin; c.fix = tfix; c.save = tsave; c.total = tsurp + tpuf;
   return c;
 }
 
-const SIGNED = /surplus|total|diff/;
+const SIGNED = /surplus|total|puffer/;
 function refresh() {
   const c = calc();
   document.querySelectorAll('[data-k]').forEach(el => {
@@ -266,13 +285,19 @@ function refresh() {
   document.querySelectorAll('[data-share]').forEach(el => {
     el.textContent = (c.shares[+el.dataset.share] * 100).toFixed(1).replace('.', ',') + ' %';
   });
-  const gw = document.getElementById('gkwarn');
-  if (gw) {
-    const d = c['gk.surplus'];
-    gw.className = 'alert' + (d < -0.004 ? ' bad' : '');
-    gw.textContent = d < -0.004
-      ? `Das Gemeinschaftskonto ist um ${fmt(-d)} pro Monat unterdeckt.`
-      : `Überweisungen decken das Gemeinschaftskonto, es bleiben ${fmt(d)} pro Monat übrig.`;
+  document.querySelectorAll('[data-tr]').forEach(el => {
+    const [x, n] = el.dataset.tr.split(':'), a = accounts()[+x], nd = c[`p${n}.need.${a.id}`];
+    el.placeholder = plain(nd) || '0';
+    const info = el.closest('.row').querySelector('.h');
+    info.textContent = `Bedarf ${fmt(nd)} · ${fixedTr(a, S.persons[+n]) === null ? 'automatisch' : 'fester Betrag'}`;
+  });
+  const w = document.getElementById('accwarn');
+  if (w) {
+    const low = accounts().filter(a => c[`a.${a.id}.puffer`] < -0.004);
+    w.className = 'alert' + (low.length ? ' bad' : '');
+    w.textContent = low.length
+      ? low.map(a => `${a.name} ist um ${fmt(-c[`a.${a.id}.puffer`])} pro Monat unterdeckt.`).join(' ')
+      : 'Alle Konten sind gedeckt. Leeres Feld = es wird automatisch der Bedarf überwiesen.';
   }
   return c;
 }
@@ -294,17 +319,17 @@ function rows(path) {
       <div class="nm"><input class="txt" data-name="${ref}" value="${esc(i.name)}" aria-label="Bezeichnung"></div>
       <button class="chip ${periodic(i) ? 'on' : ''}" data-act="per" data-ref="${ref}">${PER[i.per] || PER.m}</button>
       <button class="x" data-act="del" data-ref="${ref}" aria-label="${esc(i.name)} löschen">×</button>
-      ${accounts().length && !path.endsWith(':income') ? `<select class="txt lnk" data-acc="${ref}" aria-label="Konto">
-        <option value="">Konto: ${path.startsWith('s:') ? 'Gemeinschaftskonto' : 'eigenes Konto'}</option>
-        ${accounts().map(a => `<option value="${a.id}" ${accOf(i) === a.id ? 'selected' : ''}>Konto: ${esc(a.name)}</option>`).join('')}
-      </select>` : ''}
+      ${path.endsWith(':income') ? '' : `<select class="txt lnk" data-acc="${ref}" aria-label="Konto">
+        <option value="">Konto: ${esc(path.startsWith('s:') ? defAcc().name : 'eigenes Konto')}</option>
+        ${accounts().filter(a => !(path.startsWith('s:') && a.def)).map(a => `<option value="${a.id}" ${i.acc === a.id ? 'selected' : ''}>Konto: ${esc(a.name)}</option>`).join('')}
+      </select>`}
       ${periodic(i) && !path.endsWith(':save') && !path.endsWith(':income') ? `<select class="txt lnk" data-link="${ref}" aria-label="Bezahlt aus">
         <option value="">Bezahlt aus: Monatsbudget (anteilig)</option>
         ${S.persons.map(p => p.save.map(r => `<option value="${r.id}" ${i.link === r.id ? 'selected' : ''}>Bezahlt aus: ${esc(r.name)} (${esc(p.name)})</option>`).join('')).join('')}
       </select>` : ''}</div>`;
     return `<label class="row ${i.amount ? '' : 'zero'}">
       <div class="nm"><div class="t">${esc(i.name)}${periodic(i) ? ` <span class="h">(${PERLONG[i.per]})</span>` : ''}</div>
-        ${i.hint ? `<div class="h">${esc(i.hint)}</div>` : ''}${path.endsWith(':income') ? '' : `<div class="h">Konto: ${esc(accOf(i) ? account(i.acc).name : path.startsWith('s:') ? 'Gemeinschaftskonto' : 'eigenes Konto')}</div>`}<div class="h" data-mon="${ref}"></div></div>
+        ${i.hint ? `<div class="h">${esc(i.hint)}</div>` : ''}${path.endsWith(':income') ? '' : `<div class="h">Konto: ${esc(accOf(i, path.startsWith('s:')) ? account(accOf(i, path.startsWith('s:'))).name : 'eigenes Konto')}</div>`}<div class="h" data-mon="${ref}"></div></div>
       <div class="amt"><input inputmode="decimal" autocomplete="off" placeholder="0" data-amt="${ref}" value="${plain(i.amount)}"><span>€</span></div></label>`;
   }).join('');
   if (edit) h += `<button class="add" data-act="add" data-path="${path}">+ Posten hinzufügen</button>`;
@@ -342,50 +367,42 @@ function reservesCard() {
   return `<section class="card"><h2>Quartals- & Jahreskosten</h2>${h}</section>`;
 }
 function planCard(n) {
-  return `<section class="card"><h2>Überweisungsplan pro Monat</h2>
-    <div class="kv"><span>Gemeinschaftskonto</span><span data-k="p${n}.transfer"></span></div>
+  return `<section class="card"><h2>Überweisungsplan pro Monat <b data-k="p${n}.tr"></b></h2>
     ${accounts().map(a => `<div class="kv"><span>${esc(a.name)}</span><span data-k="p${n}.to.${a.id}"></span></div>`).join('')}
     <div class="kv total"><span>Bleibt auf eigenem Konto</span><span data-k="p${n}.stay"></span></div>
-    <p class="note">${accounts().length
-      ? 'Auf andere Konten gehen die dort zugeordneten eigenen Posten plus der eigene Anteil an gemeinsamen Posten dieses Kontos.'
-      : 'Weitere Konten (z. B. Tagesgeld, Fixkostenkonto) legst du unter „Mehr“ → „Konten“ an.'}</p></section>`;
+    <p class="note">Die Beträge stellst du im Reiter „Konten“ ein.</p></section>`;
 }
-// Pro Konto: was fließt zu, welche Posten gehen davon ab.
-function accountsCard() {
-  const c = calc(), box = {};
-  // Sparposten, die einem eigenen Konto (z. B. Tagesgeld) zugeordnet sind, bleiben dort liegen und sind kein Abgang.
+// Posten je Konto. Sparposten auf einem Konto bleiben dort liegen und sind kein Abgang.
+function postings() {
+  const box = {};
   const put = (key, i, who, keep) => { const m = mon(i); if (m > 0.004) (box[key] = box[key] || []).push({ n: i.name, m, who, keep }); };
   S.persons.forEach((p, n) => {
-    p.fix.forEach(i => put(accOf(i) || `own${n}`, i, accOf(i) ? p.name : ''));
-    p.save.forEach(i => put(accOf(i) || `own${n}`, i, accOf(i) ? p.name : '', !!accOf(i)));
+    p.fix.forEach(i => put(accOf(i, false) || `own${n}`, i, accOf(i, false) ? p.name : ''));
+    p.save.forEach(i => put(accOf(i, false) || `own${n}`, i, accOf(i, false) ? p.name : '', !!accOf(i, false)));
   });
-  S.shared.forEach(g => g.items.forEach(i => put(accOf(i) || 'gk', i, '')));
-  const block = (name, key, inflow) => {
-    const l = (box[key] || []).sort((x, y) => y.m - x.m), out = l.reduce((t, x) => t + (x.keep ? 0 : x.m), 0);
-    return `<details class="res"><summary class="hd"><span>${esc(name)}</span><span>${fmt(-out)} / Monat</span></summary>
-      ${inflow}
-      ${l.map(x => `<div class="ln"><span>${esc(x.n)}${x.who ? ` (${esc(x.who)})` : ''}${x.keep ? ' – wird angespart' : ''}</span><span>${x.keep ? '' : fmt(-x.m)}</span></div>`).join('') || '<div class="ln"><span>Keine Posten zugeordnet</span><span></span></div>'}</details>`;
-  };
-  const from = per => S.persons.map((p, n) => `<div class="ln in"><span>Überweisung von ${esc(p.name)}</span><span>${fmt(per(n))}</span></div>`).join('');
-  return `<section class="card"><h2>Konten – was geht wovon ab</h2>
-    ${block('Gemeinschaftskonto', 'gk', from(n => c[`p${n}.transfer`]))}
-    ${accounts().map(a => block(a.name, a.id, from(n => c[`p${n}.to.${a.id}`]))).join('')}
-    ${S.persons.map((p, n) => block(`Konto ${p.name}`, `own${n}`, `<div class="ln in"><span>Einnahmen</span><span>${fmt(c[`p${n}.income`])}</span></div>
-      <div class="ln"><span>Überweisungen auf andere Konten</span><span>${fmt(c[`p${n}.stay`] - c[`p${n}.income`])}</span></div>`)).join('')}
-    <p class="note">Konto antippen, um die einzelnen Posten zu sehen.</p></section>`;
+  S.shared.forEach(g => g.items.forEach(i => put(accOf(i, true), i, '')));
+  Object.values(box).forEach(l => l.sort((x, y) => y.m - x.m));
+  return box;
 }
-function splitCard(full) {
+const postList = l => `<details class="res"><summary class="hd"><span>Posten dieses Kontos</span><span>${(l || []).length}</span></summary>
+  ${(l || []).map(x => `<div class="ln"><span>${esc(x.n)}${x.who ? ` (${esc(x.who)})` : ''}${x.keep ? ' – wird angespart' : ''}</span><span>${fmt(-x.m)}</span></div>`).join('')
+    || '<div class="ln"><span>Keine Posten zugeordnet</span><span></span></div>'}</details>`;
+function accountsSummary() {
+  return `<section class="card"><h2>Konten <b data-k="acc.puffer"></b></h2>
+    ${accounts().map(a => `<div class="res"><div class="hd"><span>${esc(a.name)}</span><span data-k="a.${a.id}.puffer"></span></div>
+      <div class="ln"><span>Überweisungen</span><span data-k="a.${a.id}.in"></span></div>
+      <div class="ln"><span>Bedarf</span><span data-k="a.${a.id}.need"></span></div></div>`).join('')}
+    <p class="note">Rechts steht der Puffer je Konto (Überweisungen minus Bedarf).</p></section>`;
+}
+function splitCard() {
   const sp = split();
   const modes = [['income', 'Nach Einkommen'], ['half', 'Zu gleichen Teilen'], ['custom', 'Eigene Anteile']];
-  return `<section class="card"><h2>Wer steuert was bei <b data-k="gk.out"></b></h2>
-    ${full ? `<div class="seg">${modes.map(([m, l]) => `<button class="chip ${sp.mode === m ? 'on' : ''}" data-act="split" data-m="${m}">${l}</button>`).join('')}</div>` : ''}
+  return `<section class="card"><h2>Wer trägt welchen Anteil <b data-k="shared"></b></h2>
+    <div class="seg">${modes.map(([m, l]) => `<button class="chip ${sp.mode === m ? 'on' : ''}" data-act="split" data-m="${m}">${l}</button>`).join('')}</div>
     ${S.persons.map((p, n) => `<div class="res"><div class="hd"><span>${esc(p.name)} <span class="sub" data-share="${n}"></span></span>
-        ${full && sp.mode === 'custom' ? `<div class="amt"><input class="pct" inputmode="decimal" placeholder="0" data-pct="${n}" value="${plain(+sp.pct[n] || 0)}"><span>Teile</span></div>` : ''}</div>
-      <div class="ln"><span>Soll aufs Gemeinschaftskonto</span><span data-k="p${n}.soll"></span></div>
-      <div class="ln"><span>Überweist aktuell</span><span data-k="p${n}.transfer"></span></div>
-      <div class="ln"><span>Abweichung</span><span data-k="p${n}.diff"></span></div></div>`).join('')}
-    ${full ? `<button class="btn ghost" data-act="applysoll">Soll als Überweisung übernehmen</button>
-    <p class="note">„Nach Einkommen“ verteilt die gemeinsamen Kosten im Verhältnis eurer Einnahmen.</p>` : ''}</section>`;
+        ${sp.mode === 'custom' ? `<div class="amt"><input class="pct" inputmode="decimal" placeholder="0" data-pct="${n}" value="${plain(+sp.pct[n] || 0)}"><span>Teile</span></div>` : `<span data-k="p${n}.share"></span>`}</div>
+      ${sp.mode === 'custom' ? `<div class="ln"><span>Anteil an den gemeinsamen Kosten</span><span data-k="p${n}.share"></span></div>` : ''}</div>`).join('')}
+    <p class="note">Nach dieser Aufteilung berechnet die App den Bedarf je Person auf den Konten.</p></section>`;
 }
 
 const COLORS = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#65a30d', '#dc2626', '#475569', '#ca8a04'];
@@ -405,7 +422,7 @@ const views = {
       <div class="sub">Einnahmen <span data-k="income"></span> · pro Jahr ${fmt(c.total * 12)}</div></section>
     <div class="trio">
       ${S.persons.map((p, n) => `<button data-tab="p${n}"><div class="n">${esc(p.name)}</div><div class="v" data-k="p${n}.surplus"></div></button>`).join('')}
-      <button data-tab="gk"><div class="n">Gemeinsam</div><div class="v" data-k="gk.surplus"></div></button>
+      <button data-tab="acc"><div class="n">Puffer Konten</div><div class="v" data-k="acc.puffer"></div></button>
     </div>
     <section class="card"><h2>Wohin das Geld geht</h2>
       <div class="bar">${shown.map(p => `<i style="width:${p.v / base * 100}%;background:${p.c}"></i>`).join('')}</div>
@@ -413,20 +430,16 @@ const views = {
         <span class="pc">${pct(p.v)}</span><span class="am">${fmt(p.v)}</span></div>`).join('')}</div></section>
     <section class="card"><h2>Zusammenfassung</h2>
       <div class="kv"><span>Einnahmen</span><span data-k="income"></span></div>
-      <div class="kv"><span>Gemeinsame Kosten</span><span>${fmt(-c.sharedAll)}</span></div>
+      <div class="kv"><span>Gemeinsame Kosten</span><span>${fmt(-c.shared)}</span></div>
       <div class="kv"><span>Einzelausgaben</span><span>${fmt(-c.fix)}</span></div>
       <div class="kv"><span>Sparen & Rücklagen</span><span>${fmt(-c.save)}</span></div>
       <div class="kv total"><span>Überschuss</span><span data-k="total"></span></div>
       <p class="note">Sparquote ${c.income ? (c.save / c.income * 100).toFixed(1).replace('.', ',') : '0'} % der Einnahmen.</p></section>
     ${S.persons.map((p, n) => `<section class="card"><h2>${esc(p.name)} <b data-k="p${n}.surplus"></b></h2>
       <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
-      <div class="kv"><span>Einzelausgaben</span><span>${fmt(-c[`p${n}.fix`])}</span></div>
-      <div class="kv"><span>Sparen & Rücklagen</span><span>${fmt(-c[`p${n}.save`])}</span></div>
-      <div class="kv"><span>Überweisung Gemeinschaftskonto</span><span>${fmt(-c[`p${n}.transfer`])}</span></div></section>`).join('')}
-    <section class="card"><h2>Gemeinschaftskonto <b data-k="gk.surplus"></b></h2>
-      <div class="kv"><span>Überweisungen</span><span data-k="gk.in"></span></div>
-      ${S.shared.map((g, n) => c[`sg${n}`] ? `<div class="kv"><span>${esc(g.name)}</span><span>${fmt(-c[`sg${n}`])}</span></div>` : '').join('')}</section>
-    ${accountsCard()}${splitCard(false)}${reservesCard()}`;
+      <div class="kv"><span>Überweisungen auf Konten</span><span>${fmt(-c[`p${n}.tr`])}</span></div>
+      <div class="kv"><span>Posten vom eigenen Konto</span><span>${fmt(-c[`p${n}.own`])}</span></div></section>`).join('')}
+    ${accountsSummary()}${reservesCard()}`;
   },
   person(n) {
     const p = S.persons[n];
@@ -434,29 +447,41 @@ const views = {
     ${card('Einnahmen', `p${n}.income`, `p:${n}:income`)}
     ${card('Einzelausgaben', `p${n}.fix`, `p:${n}:fix`)}
     ${card('Sparen & Rücklagen', `p${n}.save`, `p:${n}:save`)}
-    <section class="card"><h2>Gemeinschaftskonto</h2>
-      <label class="row"><div class="nm"><div class="t">Überweisung pro Monat</div></div>
-      <div class="amt"><input inputmode="decimal" autocomplete="off" placeholder="0" data-transfer="${n}" value="${plain(p.transfer)}"><span>€</span></div></label></section>
     ${edit ? '' : planCard(n)}
     <section class="card"><h2>Ergebnis ${esc(p.name)}</h2>
       <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
-      <div class="kv"><span>Ausgaben gesamt</span><span data-k="p${n}.out"></span></div>
+      <div class="kv"><span>Überweisungen auf Konten</span><span data-k="p${n}.tr"></span></div>
+      <div class="kv"><span>Posten vom eigenen Konto</span><span data-k="p${n}.own"></span></div>
       <div class="kv total"><span>Überschuss</span><span data-k="p${n}.surplus"></span></div></section>`;
   },
   gk() {
-    return `<div id="gkwarn" class="alert"></div>
-    ${edit ? '' : splitCard(true)}
-    <section class="card"><h2>Überweisungen <b data-k="gk.in"></b></h2>
-      ${S.persons.map((p, n) => `<label class="row"><div class="nm"><div class="t">von ${esc(p.name)}</div></div>
-      <div class="amt"><input inputmode="decimal" autocomplete="off" placeholder="0" data-transfer="${n}" value="${plain(p.transfer)}"><span>€</span></div></label>`).join('')}</section>
+    return `${edit ? '' : splitCard()}
     ${S.shared.map((g, n) => `<section class="card"><h2>${edit
       ? `<input class="txt" data-gname="${n}" value="${esc(g.name)}" aria-label="Rubrik"><button class="x" data-act="delgroup" data-n="${n}" aria-label="Rubrik löschen">×</button>`
       : `${esc(g.name)} <b data-k="s${n}"></b>`}</h2>${rows(`s:${n}`)}</section>`).join('')}
-    ${edit ? `<button class="add" data-act="addgroup">+ Rubrik hinzufügen</button>` : ''}
-    <section class="card" style="margin-top:12px"><h2>Ergebnis Gemeinschaftskonto</h2>
-      <div class="kv"><span>Überweisungen</span><span data-k="gk.in"></span></div>
-      <div class="kv"><span>Ausgaben</span><span data-k="gk.out"></span></div>
-      <div class="kv total"><span>Überschuss</span><span data-k="gk.surplus"></span></div></section>`;
+    ${edit ? `<button class="add" data-act="addgroup">+ Rubrik hinzufügen</button>` : ''}`;
+  },
+  acc() {
+    if (edit) return `<section class="card"><h2>Konten verwalten</h2>
+      ${accounts().map((a, x) => `<div class="row"><div class="nm"><input class="txt" data-aname="${x}" value="${esc(a.name)}" aria-label="Kontoname"></div>
+        ${a.def ? '<span class="sub" style="width:34px;text-align:center">Std.</span>' : `<button class="x" data-act="delacc" data-n="${x}" aria-label="${esc(a.name)} löschen">×</button>`}</div>`).join('')}
+      <button class="add" data-act="addacc">+ Konto hinzufügen</button>
+      <p class="note">Beispiele: Tagesgeld, Depot, Fixkostenkonto. Das Standardkonto („Std.“) trägt gemeinsame Posten ohne eigene Zuordnung und lässt sich nicht löschen.</p></section>`;
+    const c = calc(), box = postings();
+    return `<div id="accwarn" class="alert"></div>
+    ${accounts().map((a, x) => `<section class="card"><h2>${esc(a.name)} <b data-k="a.${a.id}.puffer"></b></h2>
+      ${S.persons.map((p, n) => `<label class="row"><div class="nm"><div class="t">von ${esc(p.name)}</div><div class="h"></div></div>
+        <div class="amt"><input inputmode="decimal" autocomplete="off" data-tr="${x}:${n}" value="${fixedTr(a, p) === null ? '' : String(fixedTr(a, p)).replace('.', ',')}"><span>€</span></div></label>`).join('')}
+      <div class="kv"><span>Überweisungen gesamt</span><span data-k="a.${a.id}.in"></span></div>
+      <div class="kv"><span>Bedarf (zugeordnete Posten)</span><span data-k="a.${a.id}.need"></span></div>
+      <div class="kv total"><span>Puffer pro Monat</span><span data-k="a.${a.id}.puffer"></span></div>
+      ${postList(box[a.id])}</section>`).join('')}
+    ${S.persons.map((p, n) => `<section class="card"><h2>Konto ${esc(p.name)} <b data-k="p${n}.surplus"></b></h2>
+      <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
+      <div class="kv"><span>Überweisungen auf Konten</span><span data-k="p${n}.tr"></span></div>
+      <div class="kv"><span>Posten vom eigenen Konto</span><span data-k="p${n}.own"></span></div>
+      <div class="kv total"><span>Frei pro Monat</span><span data-k="p${n}.surplus"></span></div>
+      ${postList(box[`own${n}`])}</section>`).join('')}`;
   },
   more() {
     return `<section class="card"><h2>Aufs Handy laden</h2>
@@ -464,11 +489,6 @@ const views = {
       <p class="note"><b>Android (Chrome):</b> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.</p>
       <p class="note"><b>iPhone (Safari):</b> Teilen-Symbol → „Zum Home-Bildschirm“.</p>
       <p class="note">Danach startet die App wie jede andere und funktioniert auch ohne Internet.</p></section>
-    <section class="card"><h2>Konten</h2>
-      <p class="note" style="margin-top:0">Eigene Konten und das Gemeinschaftskonto gibt es immer. Hier legst du weitere an, z. B. Tagesgeld, Depot oder ein Fixkostenkonto. Danach ordnest du Posten über „Anpassen“ einem Konto zu.</p>
-      ${accounts().map((a, n) => `<div class="row"><div class="nm"><input class="txt" data-aname="${n}" value="${esc(a.name)}" aria-label="Kontoname"></div>
-        <button class="x" data-act="delacc" data-n="${n}" aria-label="${esc(a.name)} löschen">×</button></div>`).join('')}
-      <button class="add" data-act="addacc">+ Konto hinzufügen</button></section>
     <section class="card"><h2>Zahlen teilen</h2>
       <p class="note" style="margin-top:0">Die Zahlen liegen nur auf diesem Gerät. Mit dem Link überträgst du den aktuellen Stand auf ein anderes Handy.</p>
       <button class="btn" data-act="share">Stand als Link teilen</button>
@@ -486,21 +506,23 @@ const ICON = {
   home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
   gk: '<circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M2 20c0-3 2.7-5.5 6-5.5s6 2.500 6 5.500M15 15c3 0 6 1.800 6 5"/>',
+  acc: '<rect x="3" y="6" width="18" height="13" rx="2.500"/><path d="M3 10h18M7 15h4"/>',
   more: '<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>'
 };
 function render(keepScroll) {
   const y = window.scrollY;
-  const tabs = [['home', 'Übersicht', 'home'], ...S.persons.map((p, n) => [`p${n}`, p.name, 'person']), ['gk', 'Gemeinsam', 'gk'], ['more', 'Mehr', 'more']];
+  const tabs = [['home', 'Übersicht', 'home'], ...S.persons.map((p, n) => [`p${n}`, p.name, 'person']), ['gk', 'Gemeinsam', 'gk'], ['acc', 'Konten', 'acc']];
   document.getElementById('nav').innerHTML = tabs.map(([id, l, ic]) =>
     `<button data-tab="${id}" class="${tab === id ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICON[ic]}</svg><span>${esc(l)}</span></button>`).join('');
   const isP = /^p\d+$/.test(tab), n = isP ? +tab.slice(1) : -1;
-  const editable = isP || tab === 'gk';
+  const editable = isP || tab === 'gk' || tab === 'acc';
   if (!editable) edit = false;
-  document.getElementById('title').textContent = tab === 'home' ? S.title : isP ? S.persons[n].name : tab === 'gk' ? 'Gemeinschaftskonto' : 'Mehr';
+  document.getElementById('title').textContent = tab === 'home' ? S.title : isP ? S.persons[n].name : tab === 'gk' ? 'Gemeinsame Kosten' : tab === 'acc' ? 'Konten' : 'Einstellungen';
   const m = document.getElementById('mode');
   m.hidden = !editable; m.textContent = edit ? 'Fertig' : 'Anpassen'; m.classList.toggle('on', edit);
-  const key = isP ? `p${n}.surplus` : tab === 'gk' ? 'gk.surplus' : '';
-  document.getElementById('hsum').innerHTML = key && !edit ? `<span data-k="${key}"></span><small>Überschuss</small>` : '';
+  const [key, lbl] = isP ? [`p${n}.surplus`, 'Überschuss'] : tab === 'gk' ? ['shared', 'pro Monat'] : tab === 'acc' ? ['acc.puffer', 'Puffer'] : ['', ''];
+  document.getElementById('hsum').innerHTML = key && !edit ? `<span data-k="${key}"></span><small>${lbl}</small>` : '';
+  document.getElementById('gear').classList.toggle('on', tab === 'more');
   document.getElementById('app').innerHTML = isP ? views.person(n) : views[tab]();
   refresh();
   window.scrollTo(0, keepScroll ? y : 0);
@@ -534,7 +556,7 @@ async function unpack(text) {
 }
 // Ist der Stand auf diesem Gerät noch die leere Vorlage (keine Beträge)?
 function isEmpty() {
-  return !S.persons.some(p => p.transfer || [...p.income, ...p.fix, ...p.save].some(i => i.amount))
+  return !S.accounts.some(a => Object.keys(a.tr).length) && !S.persons.some(p => [...p.income, ...p.fix, ...p.save].some(i => i.amount))
     && !S.shared.some(g => g.items.some(i => i.amount));
 }
 async function adopt(text, ask) {
@@ -548,7 +570,10 @@ async function adopt(text, ask) {
 document.addEventListener('input', e => {
   const d = e.target.dataset;
   if (d.amt) { find(d.amt).amount = parse(e.target.value); e.target.closest('.row').classList.toggle('zero', !find(d.amt).amount); }
-  else if (d.transfer) S.persons[+d.transfer].transfer = parse(e.target.value);
+  else if (d.tr) {
+    const [x, n] = d.tr.split(':'), a = accounts()[+x], pid = S.persons[+n].id;
+    if (e.target.value.trim() === '') delete a.tr[pid]; else a.tr[pid] = parse(e.target.value);
+  }
   else if (d.name) find(d.name).name = e.target.value;
   else if (d.gname) S.shared[+d.gname].name = e.target.value;
   else if (d.pname) { S.persons[+d.pname].name = e.target.value; document.getElementById('title').textContent = e.target.value; }
@@ -565,7 +590,7 @@ document.addEventListener('change', e => {
   if (e.target.value) i[key] = e.target.value; else delete i[key];
   save(); refresh();
 });
-document.addEventListener('focusin', e => { if (e.target.dataset.amt || e.target.dataset.transfer || e.target.dataset.pct) e.target.select(); });
+document.addEventListener('focusin', e => { if (e.target.dataset.amt || e.target.dataset.tr || e.target.dataset.pct) e.target.select(); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
 
 document.addEventListener('click', async e => {
@@ -584,13 +609,8 @@ document.addEventListener('click', async e => {
     const sp = split(); sp.mode = t.dataset.m;
     if (sp.mode === 'custom' && !sp.pct.some(x => +x)) sp.pct = calc().shares.map(x => Math.round(x * 100));
   }
-  else if (a === 'applysoll') {
-    const c = calc();
-    S.persons.forEach((p, n) => { p.transfer = Math.ceil(c[`p${n}.soll`] - 0.004); });
-    toast('Überweisungen angepasst');
-  }
   else if (a === 'add') { listOf(t.dataset.path).push(it('Neuer Posten')); }
-  else if (a === 'addacc') { accounts().push({ id: 'a' + (++uid), name: 'Neues Konto' }); }
+  else if (a === 'addacc') { accounts().push({ id: 'a' + (++uid), name: 'Neues Konto', tr: {} }); }
   else if (a === 'delacc') {
     const acc = accounts()[+t.dataset.n];
     const used = JSON.stringify(S).includes(`"acc":"${acc.id}"`);
@@ -603,7 +623,7 @@ document.addEventListener('click', async e => {
     if (g.items.length && !confirm(`Rubrik „${g.name}“ mit ${g.items.length} Posten löschen?`)) return;
     S.shared.splice(+t.dataset.n, 1);
   }
-  else if (a === 'reset') { if (!confirm('Alle Zahlen und Namen auf diesem Gerät löschen?')) return; S = defaults(); toast('Zurückgesetzt'); }
+  else if (a === 'reset') { if (!confirm('Alle Zahlen und Namen auf diesem Gerät löschen?')) return; S = defaults(); tab = 'home'; toast('Zurückgesetzt'); }
   else if (a === 'share') {
     const url = location.origin + location.pathname + '#' + await pack(S);
     try {
