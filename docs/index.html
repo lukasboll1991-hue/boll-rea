@@ -152,8 +152,15 @@ function defaults() {
 
 let S, tab = 'home', edit = false;
 function valid(d) { return d && Array.isArray(d.persons) && Array.isArray(d.shared); }
+// Alte Hinweise mit Bezug auf die ursprüngliche Tabelle aus gespeicherten Ständen entfernen.
+function clean(d) {
+  const strip = l => l.forEach(i => { if (/Sheet/.test(i.hint || '')) delete i.hint; });
+  d.persons.forEach(p => [p.income, p.fix, p.save].forEach(strip));
+  d.shared.forEach(g => strip(g.items));
+  return d;
+}
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (valid(d)) return d; } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (valid(d)) return clean(d); } catch (e) {}
   return defaults();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -179,9 +186,13 @@ function reserve(id) {
   for (const p of S.persons) { const r = p.save.find(x => x.id === id); if (r) return { item: r, person: p }; }
   return null;
 }
-// Jahreskosten, die aus einer Rücklage bezahlt werden, zählen nicht zusätzlich im Monatsbudget.
-const linked = i => (i.per === 'y' && i.link && reserve(i.link)) || null;
-const mon = i => linked(i) ? 0 : (i.per === 'y' ? i.amount / 12 : i.amount) || 0;
+// Zahlweise: m = monatlich, q = vierteljährlich, y = jährlich.
+const PER = { m: 'mtl.', q: 'Quartal', y: 'jährlich' }, PERLONG = { q: 'vierteljährlich', y: 'jährlich' };
+const periodic = i => i.per === 'q' || i.per === 'y';
+const perYear = i => (i.amount || 0) * (i.per === 'q' ? 4 : i.per === 'y' ? 1 : 12);
+// Quartals- und Jahreskosten, die aus einer Rücklage bezahlt werden, zählen nicht zusätzlich im Monatsbudget.
+const linked = i => (periodic(i) && i.link && reserve(i.link)) || null;
+const mon = i => linked(i) ? 0 : perYear(i) / 12;
 function split() { return S.split || (S.split = { mode: 'income', pct: [] }); }
 function shares(incomes) {
   const sp = split(), n = S.persons.length;
@@ -224,7 +235,7 @@ function refresh() {
     const i = find(el.dataset.mon);
     const r = i && linked(i);
     el.textContent = r ? `aus „${r.item.name}“ (${r.person.name}) – zählt nicht im Monat`
-      : i && i.per === 'y' && i.amount ? '= ' + fmt(mon(i)) + ' / Monat' : '';
+      : i && periodic(i) && i.amount ? '= ' + fmt(mon(i)) + ' / Monat' : '';
   });
   document.querySelectorAll('[data-share]').forEach(el => {
     el.textContent = (c.shares[+el.dataset.share] * 100).toFixed(1).replace('.', ',') + ' %';
@@ -255,14 +266,14 @@ function rows(path) {
     const ref = `${path}:${i.id}`;
     if (edit) return `<div class="row">
       <div class="nm"><input class="txt" data-name="${ref}" value="${esc(i.name)}" aria-label="Bezeichnung"></div>
-      <button class="chip ${i.per === 'y' ? 'on' : ''}" data-act="per" data-ref="${ref}">${i.per === 'y' ? 'jährlich' : 'mtl.'}</button>
+      <button class="chip ${periodic(i) ? 'on' : ''}" data-act="per" data-ref="${ref}">${PER[i.per] || PER.m}</button>
       <button class="x" data-act="del" data-ref="${ref}" aria-label="${esc(i.name)} löschen">×</button>
-      ${i.per === 'y' && !path.endsWith(':save') && !path.endsWith(':income') ? `<select class="txt lnk" data-link="${ref}" aria-label="Bezahlt aus">
-        <option value="">Bezahlt aus: Monatsbudget (÷ 12)</option>
+      ${periodic(i) && !path.endsWith(':save') && !path.endsWith(':income') ? `<select class="txt lnk" data-link="${ref}" aria-label="Bezahlt aus">
+        <option value="">Bezahlt aus: Monatsbudget (anteilig)</option>
         ${S.persons.map(p => p.save.map(r => `<option value="${r.id}" ${i.link === r.id ? 'selected' : ''}>Bezahlt aus: ${esc(r.name)} (${esc(p.name)})</option>`).join('')).join('')}
       </select>` : ''}</div>`;
     return `<label class="row ${i.amount ? '' : 'zero'}">
-      <div class="nm"><div class="t">${esc(i.name)}${i.per === 'y' ? ' <span class="h">(jährlich)</span>' : ''}</div>
+      <div class="nm"><div class="t">${esc(i.name)}${periodic(i) ? ` <span class="h">(${PERLONG[i.per]})</span>` : ''}</div>
         ${i.hint ? `<div class="h">${esc(i.hint)}</div>` : ''}<div class="h" data-mon="${ref}"></div></div>
       <div class="amt"><input inputmode="decimal" autocomplete="off" placeholder="0" data-amt="${ref}" value="${plain(i.amount)}"><span>€</span></div></label>`;
   }).join('');
@@ -274,31 +285,31 @@ const card = (title, key, path) => `<section class="card"><h2>${esc(title)} <b d
 
 function yearly() {
   const out = [];
-  S.persons.forEach(p => p.fix.forEach(i => i.per === 'y' && out.push({ i, where: p.name })));
-  S.shared.forEach(g => g.items.forEach(i => i.per === 'y' && out.push({ i, where: g.name })));
+  S.persons.forEach(p => p.fix.forEach(i => periodic(i) && out.push({ i, where: p.name })));
+  S.shared.forEach(g => g.items.forEach(i => periodic(i) && out.push({ i, where: g.name })));
   return out;
 }
 function reservesCard() {
   const ys = yearly();
-  if (!ys.length) return `<section class="card"><h2>Jahreskosten & Rücklagen</h2>
-    <p class="note" style="margin-top:0">Noch keine jährlichen Kosten. Über „Anpassen“ einen Posten auf „jährlich“ stellen und einer Rücklage zuordnen.</p></section>`;
+  if (!ys.length) return `<section class="card"><h2>Quartals- & Jahreskosten</h2>
+    <p class="note" style="margin-top:0">Noch keine Quartals- oder Jahreskosten. Über „Anpassen“ die Zahlweise eines Postens antippen (mtl. → Quartal → jährlich) und einer Rücklage zuordnen.</p></section>`;
   let h = '';
   S.persons.forEach(p => p.save.forEach(r => {
     const mine = ys.filter(y => y.i.link === r.id);
     if (!mine.length) return;
-    const need = mine.reduce((a, y) => a + (y.i.amount || 0), 0), have = mon(r) * 12, d = have - need;
+    const need = mine.reduce((a, y) => a + perYear(y.i), 0), have = mon(r) * 12, d = have - need;
     h += `<div class="res"><div class="hd"><span>${esc(r.name)} <span class="sub">${esc(p.name)}</span></span><span>${fmt(have)} / Jahr</span></div>
       <div class="ln"><span>Sparrate</span><span>${fmt(mon(r))} / Monat</span></div>
-      ${mine.map(y => `<div class="ln"><span>${esc(y.i.name)}</span><span>${fmt(-y.i.amount)}</span></div>`).join('')}
+      ${mine.map(y => `<div class="ln"><span>${esc(y.i.name)}${y.i.per === 'q' ? ` (4 × ${fmt(y.i.amount)})` : ''}</span><span>${fmt(-perYear(y.i))}</span></div>`).join('')}
       <div class="verdict ${d < -0.004 ? 'neg' : 'pos'}">${d < -0.004
         ? `Es fehlen ${fmt(-d)} pro Jahr – nötig wären ${fmt(need / 12)} / Monat (+${fmt(-d / 12)}).`
         : `Reicht – ${fmt(d)} pro Jahr bleiben in der Rücklage (nötig: ${fmt(need / 12)} / Monat).`}</div></div>`;
   }));
   const free = ys.filter(y => !linked(y.i));
-  if (free.length) h += `<div class="res"><div class="hd"><span>Ohne Rücklage</span><span>${fmt(free.reduce((a, y) => a + y.i.amount, 0))} / Jahr</span></div>
-    ${free.map(y => `<div class="ln"><span>${esc(y.i.name)}</span><span>${fmt(y.i.amount / 12)} / Monat</span></div>`).join('')}
-    <div class="sub" style="margin-top:4px">Diese Posten sind mit einem Zwölftel im Monatsbudget eingerechnet.</div></div>`;
-  return `<section class="card"><h2>Jahreskosten & Rücklagen</h2>${h}</section>`;
+  if (free.length) h += `<div class="res"><div class="hd"><span>Ohne Rücklage</span><span>${fmt(free.reduce((a, y) => a + perYear(y.i), 0))} / Jahr</span></div>
+    ${free.map(y => `<div class="ln"><span>${esc(y.i.name)} (${PERLONG[y.i.per]})</span><span>${fmt(perYear(y.i) / 12)} / Monat</span></div>`).join('')}
+    <div class="sub" style="margin-top:4px">Diese Posten sind anteilig pro Monat im Budget eingerechnet.</div></div>`;
+  return `<section class="card"><h2>Quartals- & Jahreskosten</h2>${h}</section>`;
 }
 function splitCard(full) {
   const sp = split();
@@ -461,7 +472,7 @@ async function adopt(text, ask) {
   const d = await unpack(text);
   if (!d) { toast('Link oder Code ist unvollständig – bitte komplett kopieren'); return false; }
   if (ask && !isEmpty() && !confirm('Geteilten Stand übernehmen? Die Zahlen auf diesem Gerät werden ersetzt.')) return false;
-  S = d; fixUid(); save(); tab = 'home'; render(); toast('Zahlen übernommen');
+  S = clean(d); fixUid(); save(); tab = 'home'; render(); toast('Zahlen übernommen');
   return true;
 }
 
@@ -493,7 +504,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.tab) { tab = t.dataset.tab; edit = false; return render(); }
   const a = t.dataset.act;
   if (a === 'mode') { edit = !edit; return render(true); }
-  if (a === 'per') { const i = find(t.dataset.ref); i.per = i.per === 'y' ? 'm' : 'y'; }
+  if (a === 'per') { const i = find(t.dataset.ref); i.per = i.per === 'q' ? 'y' : i.per === 'y' ? 'm' : 'q'; }
   else if (a === 'del') {
     const ref = t.dataset.ref, j = ref.lastIndexOf(':'), l = listOf(ref.slice(0, j)), i = find(ref);
     if (i.amount && !confirm(`„${i.name}“ (${fmt(i.amount)}) löschen?`)) return;
@@ -542,7 +553,7 @@ document.addEventListener('click', async e => {
 document.getElementById('file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (!valid(d)) throw 0; S = d; fixUid(); save(); render(); toast('Sicherung geladen'); }
+  try { const d = JSON.parse(await f.text()); if (!valid(d)) throw 0; S = clean(d); fixUid(); save(); render(); toast('Sicherung geladen'); }
   catch (err) { toast('Datei konnte nicht gelesen werden'); }
 });
 
@@ -552,7 +563,7 @@ window.addEventListener('beforeinstallprompt', e => {
   const b = document.getElementById('install'); if (b) b.hidden = false;
 });
 
-S = load();
+S = load(); save();
 const startHash = location.hash;
 if (/^#[dz]=/.test(startHash)) history.replaceState(null, '', location.pathname);
 fixUid();
