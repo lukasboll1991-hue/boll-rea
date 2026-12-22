@@ -91,6 +91,8 @@ details.res summary::-webkit-details-marker{display:none}
 details.res summary span:first-child::before{content:'▸ ';color:var(--mute)}
 details.res[open] summary span:first-child::before{content:'▾ '}
 .res .hd span:last-child,.res .ln span:last-child,.res .grp span:last-child{white-space:nowrap;flex:none}
+.card > .grp{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 2px;font-variant-numeric:tabular-nums}
+.card > .grp.first{margin-top:0}
 .res .grp{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
 .auto{border:0;background:transparent;color:var(--accent);font-size:11.5px;font-weight:700;padding:0 0 0 6px;cursor:pointer;text-decoration:underline}
 .res .verdict{font-size:14px;font-weight:600;margin-top:4px}
@@ -145,7 +147,7 @@ function defaults() {
     fix: [it('Handy'), it('Abos')],
     save: [it('ETF-Sparplan'), it('Rücklage')] });
   return {
-    v: 1,
+    v: 2,
     title: 'Haushaltskasse',
     persons: [person('p1', 'Person 1'), person('p2', 'Person 2')],
     accounts: [{ id: 'gk', name: 'Gemeinschaftskonto', def: true, tr: {} }],
@@ -178,6 +180,17 @@ function clean(d) {
   }
   d.persons.forEach(q => { delete q.transfer; });
   d.accounts.forEach(a => { a.tr = a.tr || {}; });
+  // Ab Version 2 sind Sparposten selbst die Einzahlung; feste Überweisungen gelten nur noch für Kosten.
+  if ((d.v || 1) < 2) {
+    d.accounts.forEach(a => d.persons.forEach(q => {
+      if (typeof a.tr[q.id] !== 'number') return;
+      const sav = q.save.filter(i => i.acc === a.id).reduce((t, i) => t + perYear(i) / 12, 0);
+      if (!sav) return;
+      const rest = a.tr[q.id] - sav;
+      if (rest > 0.005) a.tr[q.id] = Math.round(rest * 100) / 100; else delete a.tr[q.id];
+    }));
+    d.v = 2;
+  }
   return d;
 }
 function load() {
@@ -254,13 +267,15 @@ function reserveStats() {
 const keyName = key => /^own\d+$/.test(key) ? `Konto ${S.persons[+key.slice(3)].name}` : account(key).name;
 
 function calc() {
-  const c = {}, accs = accounts(), need = {};
-  accs.forEach(a => { need[a.id] = S.persons.map(() => 0); });
+  // need: Kosten je Konto und Person; sav: Sparposten, die als Einzahlung auf dem Konto landen.
+  const c = {}, accs = accounts(), need = {}, sav = {};
+  accs.forEach(a => { need[a.id] = S.persons.map(() => 0); sav[a.id] = S.persons.map(() => 0); });
   let tin = 0, tfix = 0, tsave = 0;
   S.persons.forEach((p, n) => {
     const inc = sum(p.income), fix = sum(p.fix), sv = sum(p.save);
     let own = 0;
-    [...p.fix, ...p.save].forEach(i => { const a = accOf(i, false), m = mon(i); if (a) need[a][n] += m; else own += m; });
+    p.fix.forEach(i => { const a = accOf(i, false), m = mon(i); if (a) need[a][n] += m; else own += m; });
+    p.save.forEach(i => { const a = accOf(i, false), m = mon(i); if (a) sav[a][n] += m; else own += m; });
     c[`p${n}.income`] = inc; c[`p${n}.fix`] = fix; c[`p${n}.save`] = sv; c[`p${n}.own`] = own;
     tin += inc; tfix += fix; tsave += sv;
   });
@@ -276,12 +291,13 @@ function calc() {
       else S.persons.forEach((_, k) => { need[a][k] += m * c.shares[k]; });
     });
   });
-  // Überweisung je Person und Konto: fester Betrag oder automatisch der Bedarf.
+  // Je Person und Konto: Sparraten als Einzahlung plus Überweisung für Kosten (fester Betrag oder automatisch der Bedarf).
   let tsurp = 0, tpuf = 0;
+  const rs = reserveStats();
   S.persons.forEach((p, n) => {
     let tr = 0;
     accs.forEach(a => {
-      const fx = fixedTr(a, p), v = fx === null ? need[a.id][n] : fx;
+      const fx = fixedTr(a, p), v = (fx === null ? need[a.id][n] : fx) + sav[a.id][n];
       c[`p${n}.to.${a.id}`] = v; c[`p${n}.need.${a.id}`] = need[a.id][n]; tr += v;
     });
     let give = 0, get = 0;
@@ -293,14 +309,19 @@ function calc() {
   });
   accs.forEach(a => {
     const nd = need[a.id].reduce((x, y) => x + y, 0), inn = S.persons.reduce((x, _, n) => x + c[`p${n}.to.${a.id}`], 0);
-    c[`a.${a.id}.need`] = nd; c[`a.${a.id}.in`] = inn; c[`a.${a.id}.puffer`] = inn - nd; tpuf += inn - nd;
+    const sv = sav[a.id].reduce((x, y) => x + y, 0), resout = rs.filter(x => x.key === a.id).reduce((x, y) => x + y.need, 0);
+    // puffer: Überweisungen für Kosten minus laufende Kosten. grow: was pro Monat auf dem Konto liegen bleibt.
+    c[`a.${a.id}.need`] = nd; c[`a.${a.id}.in`] = inn; c[`a.${a.id}.sav`] = sv; c[`a.${a.id}.trc`] = inn - sv;
+    c[`a.${a.id}.puffer`] = inn - sv - nd; tpuf += inn - sv - nd;
+    c[`a.${a.id}.resout`] = resout; c[`a.${a.id}.out`] = nd + resout; c[`a.${a.id}.grow`] = inn - nd - resout;
   });
   c['acc.puffer'] = tpuf; c.shared = shared;
+  c['acc.grow'] = accs.reduce((x, a) => x + c[`a.${a.id}.grow`], 0);
   c.income = tin; c.fix = tfix; c.save = tsave; c.total = tsurp + tpuf;
   return c;
 }
 
-const SIGNED = /surplus|total|puffer/;
+const SIGNED = /surplus|total|puffer|grow/;
 function refresh() {
   const c = calc();
   document.querySelectorAll('[data-k]').forEach(el => {
@@ -338,9 +359,9 @@ function refresh() {
     const short = reserveStats().filter(x => x.short > 0.004);
     w.className = 'alert' + (low.length || short.length ? ' bad' : '');
     w.textContent = low.length || short.length
-      ? [...low.map(a => `${a.name}: Es werden ${fmt(-c[`a.${a.id}.puffer`])} pro Monat weniger überwiesen, als für Sparraten und Kosten nötig ist.`),
+      ? [...low.map(a => `${a.name}: Für die laufenden Kosten werden ${fmt(-c[`a.${a.id}.puffer`])} pro Monat zu wenig überwiesen.`),
          ...short.map(x => `„${x.r.name}“ (${keyName(x.key)}) reicht nicht für die zugeordneten Kosten: es fehlen ${fmt(x.short)} pro Monat.`)].join(' ')
-      : 'Alle Konten sind gedeckt. Leeres Feld = es wird automatisch der Bedarf überwiesen.';
+      : 'Alle Konten sind gedeckt. Leeres Feld = es wird automatisch der Bedarf für die Kosten überwiesen.';
   }
   return c;
 }
@@ -434,6 +455,7 @@ function postings() {
 // Posten eines Kontos, getrennt nach „bleibt als Sparbetrag liegen“ und „geht ab“.
 function postList(l) {
   l = l || [];
+  if (!l.length) return '';
   const keep = l.filter(x => x.keep), out = l.filter(x => !x.keep);
   const line = (x, sign) => `<div class="ln"><span>${esc(x.n)}${x.who ? ` (${esc(x.who)})` : ''}</span><span>${fmt(sign * x.m)}</span></div>`;
   const tot = a => fmt(a.reduce((t, x) => t + x.m, 0));
@@ -451,11 +473,11 @@ function reserveLines(key) {
     ${x.short > 0.004 ? `<div class="verdict neg">Sparrate auf mindestens ${fmt(x.need)} erhöhen.</div>` : ''}</div>`).join('');
 }
 function accountsSummary() {
-  return `<section class="card"><h2>Konten <b data-k="acc.puffer"></b></h2>
-    ${accounts().map(a => `<div class="res"><div class="hd"><span>${esc(a.name)}</span><span data-k="a.${a.id}.puffer"></span></div>
-      <div class="ln"><span>Überweisungen</span><span data-k="a.${a.id}.in"></span></div>
-      <div class="ln"><span>Bedarf</span><span data-k="a.${a.id}.need"></span></div></div>`).join('')}
-    <p class="note">Rechts steht der Puffer je Konto (Überweisungen minus Bedarf).</p></section>`;
+  return `<section class="card"><h2>Konten</h2>
+    ${accounts().map(a => `<div class="res"><div class="hd"><span>${esc(a.name)}</span><span data-k="a.${a.id}.grow"></span></div>
+      <div class="ln"><span>Geht aufs Konto</span><span data-k="a.${a.id}.in"></span></div>
+      <div class="ln"><span>Kosten davon</span><span data-k="a.${a.id}.out"></span></div></div>`).join('')}
+    <p class="note">Rechts steht, was pro Monat auf dem Konto liegen bleibt.</p></section>`;
 }
 function splitCard() {
   const sp = split();
@@ -490,7 +512,7 @@ const views = {
       <div class="sub">Einnahmen <span data-k="income"></span> · pro Jahr ${fmt(c.total * 12)}</div></section>
     <div class="trio">
       ${S.persons.map((p, n) => `<button data-tab="p${n}"><div class="n">${esc(p.name)}</div><div class="v" data-k="p${n}.surplus"></div></button>`).join('')}
-      <button data-tab="acc"><div class="n">Puffer Konten</div><div class="v" data-k="acc.puffer"></div></button>
+      <button data-tab="acc"><div class="n">Bleibt auf Konten</div><div class="v" data-k="acc.grow"></div></button>
     </div>
     <section class="card"><h2>Wohin das Geld geht</h2>
       <div class="bar">${shown.map(p => `<i style="width:${p.v / base * 100}%;background:${p.c}"></i>`).join('')}</div>
@@ -541,13 +563,20 @@ const views = {
     const c = calc(), box = postings();
     return `<div id="accwarn" class="alert"></div>
     ${splitCard()}
-    ${accounts().map((a, x) => `<section class="card"><h2>${esc(a.name)} <b data-k="a.${a.id}.puffer"></b></h2>
+    ${accounts().map((a, x) => {
+      const dep = (box[a.id] || []).filter(e => e.keep);
+      return `<section class="card"><h2>${esc(a.name)} <b data-k="a.${a.id}.grow"></b></h2>
+      ${dep.length ? `<div class="grp first"><span>Einzahlungen (Sparraten)</span><span data-k="a.${a.id}.sav"></span></div>
+        ${dep.map(e => `<div class="kv"><span>${esc(e.n)} (${esc(e.who)})</span><span>${fmt(e.m)}</span></div>`).join('')}` : ''}
+      <div class="grp${dep.length ? '' : ' first'}"><span>Überweisungen für Kosten</span><span data-k="a.${a.id}.trc"></span></div>
       ${S.persons.map((p, n) => `<label class="row"><div class="nm"><div class="t">von ${esc(p.name)}</div><div class="h"><span></span><button class="auto" data-act="trauto" data-x="${x}" data-n="${n}" hidden>auf Bedarf setzen</button></div></div>
         <div class="amt"><input inputmode="decimal" autocomplete="off" data-tr="${x}:${n}" value="${fixedTr(a, p) === null ? '' : String(fixedTr(a, p)).replace('.', ',')}"><span>€</span></div></label>`).join('')}
-      <div class="kv"><span>Überweisungen gesamt</span><span data-k="a.${a.id}.in"></span></div>
-      <div class="kv"><span>Bedarf (Sparraten + Kosten)</span><span data-k="a.${a.id}.need"></span></div>
-      <div class="kv total"><span>Puffer pro Monat</span><span data-k="a.${a.id}.puffer"></span></div>
-      ${reserveLines(a.id)}${postList(box[a.id])}</section>`).join('')}
+      <div class="grp"><span>Monatsrechnung</span><span></span></div>
+      <div class="kv"><span>Geht aufs Konto</span><span data-k="a.${a.id}.in"></span></div>
+      <div class="kv"><span>Laufende Kosten</span><span>${fmt(-c[`a.${a.id}.need`])}</span></div>
+      ${c[`a.${a.id}.resout`] > 0.004 ? `<div class="kv"><span>Quartals-/Jahreskosten (auf den Monat gerechnet)</span><span>${fmt(-c[`a.${a.id}.resout`])}</span></div>` : ''}
+      <div class="kv total"><span>Bleibt pro Monat auf dem Konto</span><span data-k="a.${a.id}.grow"></span></div>
+      ${reserveLines(a.id)}${postList((box[a.id] || []).filter(e => !e.keep))}</section>`; }).join('')}
     ${S.persons.map((p, n) => `<section class="card"><h2>Konto ${esc(p.name)} <b data-k="p${n}.surplus"></b></h2>
       <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
       <div class="kv"><span>Überweisungen auf Konten</span><span data-k="p${n}.tr"></span></div>
@@ -593,7 +622,7 @@ function render(keepScroll) {
   document.getElementById('title').textContent = tab === 'home' ? S.title : isP ? S.persons[n].name : tab === 'gk' ? 'Gemeinsame Kosten' : tab === 'acc' ? 'Konten' : 'Einstellungen';
   const m = document.getElementById('mode');
   m.hidden = !editable; m.textContent = edit ? 'Fertig' : 'Anpassen'; m.classList.toggle('on', edit);
-  const [key, lbl] = isP ? [`p${n}.surplus`, 'Überschuss'] : tab === 'gk' ? ['shared', 'pro Monat'] : tab === 'acc' ? ['acc.puffer', 'Puffer'] : ['', ''];
+  const [key, lbl] = isP ? [`p${n}.surplus`, 'Überschuss'] : tab === 'gk' ? ['shared', 'pro Monat'] : tab === 'acc' ? ['acc.grow', 'bleibt / Monat'] : ['', ''];
   document.getElementById('hsum').innerHTML = key && !edit ? `<span data-k="${key}"></span><small>${lbl}</small>` : '';
   document.getElementById('gear').classList.toggle('on', tab === 'more');
   document.getElementById('app').innerHTML = isP ? views.person(n) : views[tab]();
