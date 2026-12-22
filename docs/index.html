@@ -349,7 +349,8 @@ function find(ref) {
 }
 
 function rows(path) {
-  const l = listOf(path);
+  // Höchster Monatsbetrag zuerst; Posten ohne Betrag bleiben in ihrer Reihenfolge am Ende.
+  const l = listOf(path).slice().sort((a, b) => perYear(b) - perYear(a));
   let h = l.map(i => {
     const ref = `${path}:${i.id}`;
     if (edit) return `<div class="row">
@@ -509,7 +510,9 @@ const views = {
       <div class="kv total"><span>Überschuss</span><span data-k="p${n}.surplus"></span></div></section>`;
   },
   gk() {
-    return `${S.shared.map((g, n) => `<section class="card"><h2>${edit
+    const c = calc();
+    const order = S.shared.map((_, n) => n).sort((a, b) => c[`s${b}`] - c[`s${a}`]);
+    return `${order.map(n => [S.shared[n], n]).map(([g, n]) => `<section class="card"><h2>${edit
       ? `<input class="txt" data-gname="${n}" value="${esc(g.name)}" aria-label="Rubrik"><button class="x" data-act="delgroup" data-n="${n}" aria-label="Rubrik löschen">×</button>`
       : `${esc(g.name)} <b data-k="s${n}"></b>`}</h2>${rows(`s:${n}`)}</section>`).join('')}
     ${edit ? `<button class="add" data-act="addgroup">+ Rubrik hinzufügen</button>` : ''}`;
