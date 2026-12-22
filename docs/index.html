@@ -116,45 +116,26 @@ const KEY = 'haushalt.v1';
 let uid = 0;
 const it = (name, amount = 0, extra = {}) => ({ id: 'i' + (++uid), name, amount, per: 'm', ...extra });
 
-// Startwerte aus dem Google Sheet "Kontoübersicht ab dem 01.01.27".
-// Gemeinsame Posten stehen hier als Gesamtbetrag (im Sheet je Person zur Hälfte).
+// Neutrale Vorlage ohne Beträge. Eigene Zahlen kommen über einen geteilten Link oder eine Sicherung.
 function defaults() {
   uid = 0;
+  const person = (id, name) => ({ id, name, transfer: 0,
+    income: [it('Gehalt')],
+    fix: [it('Handy'), it('Abos')],
+    save: [it('ETF-Sparplan'), it('Rücklage')] });
   return {
     v: 1,
-    title: 'Kontoübersicht ab 01.01.27',
-    persons: [
-      { id: 'p1', name: 'Lukas', transfer: 3000,
-        income: [it('Verdienst', 4250)],
-        fix: [it('Handy', 25), it('Sky', 45), it('PKV'), it('Audible')],
-        save: [it('World ETF', 200), it('Edelmetalle ETF', 75), it('EM ETF'), it('Wasserstoff'),
-               it('Rücklage Haus', 200), it('Rücklage Fun'), it('Stöpsel Sparplan', 75)] },
-      { id: 'p2', name: 'Tina', transfer: 700,
-        income: [it('Elterngeld', 634), it('Kindergeld', 518), it('Minijob', 400)],
-        fix: [it('Handy', 14), it('Sparplan Elva', 25), it('Koro')],
-        save: [it('World ETF'), it('Edelmetalle ETF', 25), it('EM ETF', 100), it('Wasserstoff'),
-               it('Rücklage Auto', 50), it('Rücklage Fun'), it('Rücklage Vitesse', 75)] }
-    ],
+    title: 'Haushaltskasse',
+    persons: [person('p1', 'Person 1'), person('p2', 'Person 2')],
     shared: [
-      { id: 'g1', name: 'Darlehen', items: [it('Darlehen', 2310, { hint: 'Notiz im Sheet: 2.318,79 €' })] },
-      { id: 'g2', name: 'Nebenkosten', items: [
-        it('Strom', 180), it('Strom Wärmepumpe', 300),
-        it('Abwasser', 60, { hint: 'geschätzt – im Sheet 140 € zusammen' }),
-        it('Müllabfuhr', 30, { hint: 'geschätzt – im Sheet 140 € zusammen' }),
-        it('Grundsteuer', 50, { hint: 'geschätzt – im Sheet 140 € zusammen' }),
-        it('Wasser', 0, { hint: 'Vorschlag' }),
-        it('Wartung Wärmepumpe', 0, { hint: 'Vorschlag' })] },
-      { id: 'g3', name: 'Versicherungen', items: [
-        it('Hausrat/Haftpflicht', 25, { hint: 'Notiz im Sheet: 89,76 € pro Jahr' }),
-        it('Gebäudeversicherung', 80)] },
-      { id: 'g4', name: 'Leben', items: [it('Lebensmittel/Einkauf', 600), it('Drogerie/Haushalt', 0, { hint: 'Vorschlag' })] },
-      { id: 'g5', name: 'Medien & Abos', items: [
-        it('TV/Internet', 50), it('Amazon Music', 8), it('Rundfunkbeitrag', 0, { hint: 'Vorschlag – üblich 18,36 €' })] },
-      { id: 'g6', name: 'Auto & Mobilität', items: [
-        it('Kfz-Versicherung', 0, { hint: 'Vorschlag' }), it('Kfz-Steuer', 0, { hint: 'Vorschlag' }),
-        it('Tanken/Laden', 0, { hint: 'Vorschlag' })] },
-      { id: 'g7', name: 'Kind', items: [it('Betreuung/Kita', 0, { hint: 'Vorschlag' }), it('Kleidung/Bedarf', 0, { hint: 'Vorschlag' })] },
-      { id: 'g8', name: 'Freizeit & Urlaub', items: [it('Urlaub', 0, { hint: 'Vorschlag' })] }
+      { id: 'g1', name: 'Darlehen / Miete', items: [it('Darlehen')] },
+      { id: 'g2', name: 'Nebenkosten', items: [it('Strom'), it('Heizung'), it('Wasser'), it('Abwasser'), it('Müllabfuhr'), it('Grundsteuer')] },
+      { id: 'g3', name: 'Versicherungen', items: [it('Hausrat/Haftpflicht'), it('Gebäudeversicherung')] },
+      { id: 'g4', name: 'Leben', items: [it('Lebensmittel/Einkauf'), it('Drogerie/Haushalt')] },
+      { id: 'g5', name: 'Medien & Abos', items: [it('TV/Internet'), it('Rundfunkbeitrag')] },
+      { id: 'g6', name: 'Auto & Mobilität', items: [it('Kfz-Versicherung'), it('Kfz-Steuer'), it('Tanken/Laden')] },
+      { id: 'g7', name: 'Kind', items: [it('Betreuung/Kita'), it('Kleidung/Bedarf')] },
+      { id: 'g8', name: 'Freizeit & Urlaub', items: [it('Urlaub')] }
     ]
   };
 }
@@ -334,7 +315,7 @@ const views = {
       <button class="btn ghost" data-act="import">Sicherung laden</button></section>
     <section class="card"><h2>Titel</h2><input class="txt" data-title value="${esc(S.title)}"></section>
     <section class="card"><h2>Zurücksetzen</h2>
-      <button class="btn danger" data-act="reset">Auf Werte aus dem Sheet zurücksetzen</button></section>`;
+      <button class="btn danger" data-act="reset">Alles leeren (leere Vorlage)</button></section>`;
   }
 };
 
@@ -404,7 +385,7 @@ document.addEventListener('click', async e => {
     if (g.items.length && !confirm(`Rubrik „${g.name}“ mit ${g.items.length} Posten löschen?`)) return;
     S.shared.splice(+t.dataset.n, 1);
   }
-  else if (a === 'reset') { if (!confirm('Alle Änderungen verwerfen und die Werte aus dem Sheet laden?')) return; S = defaults(); toast('Zurückgesetzt'); }
+  else if (a === 'reset') { if (!confirm('Alle Zahlen und Namen auf diesem Gerät löschen?')) return; S = defaults(); toast('Zurückgesetzt'); }
   else if (a === 'share') {
     const url = location.origin + location.pathname + '#d=' + enc(S);
     try {
