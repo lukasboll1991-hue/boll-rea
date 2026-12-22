@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haushaltskasse</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Haushalt">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#f3f5f4; --card:#fff; --ink:#14201e; --mute:#64736f; --line:#e3e8e6;
+  --accent:#0f766e; --accent-soft:#d9efec; --pos:#15803d; --neg:#b91c1c; --warn:#b45309;
+  --field:#f3f5f4;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1514; --card:#18211f; --ink:#e8efed; --mute:#93a39f; --line:#2a3633;
+    --accent:#2dd4bf; --accent-soft:#12362f; --pos:#4ade80; --neg:#f87171; --warn:#fbbf24; --field:#0e1514;}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:0 0 calc(76px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--bg);
+  padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .sum{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+header small{display:block;font-size:11px;color:var(--mute);font-weight:500;text-align:right}
+main{max-width:620px;margin:0 auto;padding:12px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 8px;
+  display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 b{font-size:15px;color:var(--ink);letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card h2 input{flex:1;min-width:0;text-transform:none;letter-spacing:0;font-size:15px;font-weight:600}
+.pos{color:var(--pos)!important}.neg{color:var(--neg)!important}
+.hero{text-align:center;padding:22px 14px}
+.hero .lbl{color:var(--mute);font-size:13px}
+.hero .big{font-size:40px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:2px 0 4px}
+.hero .sub{color:var(--mute);font-size:13px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.trio button{background:var(--card);border:0;border-radius:14px;padding:12px 6px;text-align:center;cursor:pointer;
+  box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.trio .n{font-size:12px;color:var(--mute)}
+.trio .v{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--line);margin:4px 0 12px}
+.bar i{display:block;height:100%}
+.legend div{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.legend div:first-child{border-top:0}
+.legend span.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.legend span.nm{flex:1;min-width:0}
+.legend span.pc{color:var(--mute);font-size:12px;width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.legend span.am{width:104px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.kv:first-of-type{border-top:0}
+.kv span:last-child{font-weight:600;white-space:nowrap}
+.kv.total{border-top:2px solid var(--ink);margin-top:4px;font-weight:700}
+.row{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .nm{flex:1;min-width:0}
+.row .nm .t{overflow:hidden;text-overflow:ellipsis}
+.row .nm .h{font-size:11.5px;color:var(--mute)}
+.row.zero .nm .t{color:var(--mute)}
+.amt{display:flex;align-items:center;background:var(--field);border-radius:10px;padding:0 10px 0 4px;flex:none;
+  border:1.5px solid transparent}
+.amt:focus-within{border-color:var(--accent)}
+.amt input{width:84px;border:0;background:transparent;text-align:right;padding:10px 4px;outline:0;
+  font-weight:600;font-variant-numeric:tabular-nums;font-size:16px}
+.amt span{color:var(--mute);font-size:14px}
+input.txt{width:100%;border:1.5px solid var(--line);background:var(--field);border-radius:10px;padding:9px 10px;outline:0;font-size:16px}
+input.txt:focus{border-color:var(--accent)}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:6px 9px;font-size:12px;flex:none;cursor:pointer}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.x{border:0;background:transparent;color:var(--neg);font-size:22px;line-height:1;width:34px;height:38px;flex:none;cursor:pointer}
+.add{display:block;width:100%;margin-top:8px;border:1.5px dashed var(--line);background:transparent;border-radius:10px;
+  padding:10px;color:var(--accent);font-weight:600;cursor:pointer}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;background:var(--accent);color:#fff;font-weight:700;
+  margin-top:8px;cursor:pointer;text-align:center}
+@media (prefers-color-scheme:dark){.btn{color:#06201c}}
+.btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--line)}
+.btn.danger{background:transparent;color:var(--neg);border:1.5px solid var(--line)}
+.mode{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.mode.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.alert{border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px;background:var(--accent-soft);color:var(--ink)}
+.alert.bad{background:color-mix(in srgb,var(--neg) 16%,var(--card))}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);
+  display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:transparent;padding:6px 2px;font-size:11.5px;color:var(--mute);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--accent);font-weight:700}
+nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;
+  pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+ol{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div class="sum" id="hsum"></div><button class="mode" id="mode" hidden data-act="mode">Anpassen</button></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<script>
+'use strict';
+const KEY = 'haushalt.v1';
+let uid = 0;
+const it = (name, amount = 0, extra = {}) => ({ id: 'i' + (++uid), name, amount, per: 'm', ...extra });
+
+// Startwerte aus dem Google Sheet "Kontoübersicht ab dem 01.01.27".
+// Gemeinsame Posten stehen hier als Gesamtbetrag (im Sheet je Person zur Hälfte).
+function defaults() {
+  uid = 0;
+  return {
+    v: 1,
+    title: 'Kontoübersicht ab 01.01.27',
+    persons: [
+      { id: 'p1', name: 'Lukas', transfer: 3000,
+        income: [it('Verdienst', 4250)],
+        fix: [it('Handy', 25), it('Sky', 45), it('PKV'), it('Audible')],
+        save: [it('World ETF', 200), it('Edelmetalle ETF', 75), it('EM ETF'), it('Wasserstoff'),
+               it('Rücklage Haus', 200), it('Rücklage Fun'), it('Stöpsel Sparplan', 75)] },
+      { id: 'p2', name: 'Tina', transfer: 700,
+        income: [it('Elterngeld', 634), it('Kindergeld', 518), it('Minijob', 400)],
+        fix: [it('Handy', 14), it('Sparplan Elva', 25), it('Koro')],
+        save: [it('World ETF'), it('Edelmetalle ETF', 25), it('EM ETF', 100), it('Wasserstoff'),
+               it('Rücklage Auto', 50), it('Rücklage Fun'), it('Rücklage Vitesse', 75)] }
+    ],
+    shared: [
+      { id: 'g1', name: 'Darlehen', items: [it('Darlehen', 2310, { hint: 'Notiz im Sheet: 2.318,79 €' })] },
+      { id: 'g2', name: 'Nebenkosten', items: [
+        it('Strom', 180), it('Strom Wärmepumpe', 300),
+        it('Abwasser', 60, { hint: 'geschätzt – im Sheet 140 € zusammen' }),
+        it('Müllabfuhr', 30, { hint: 'geschätzt – im Sheet 140 € zusammen' }),
+        it('Grundsteuer', 50, { hint: 'geschätzt – im Sheet 140 € zusammen' }),
+        it('Wasser', 0, { hint: 'Vorschlag' }),
+        it('Wartung Wärmepumpe', 0, { hint: 'Vorschlag' })] },
+      { id: 'g3', name: 'Versicherungen', items: [
+        it('Hausrat/Haftpflicht', 25, { hint: 'Notiz im Sheet: 89,76 € pro Jahr' }),
+        it('Gebäudeversicherung', 80)] },
+      { id: 'g4', name: 'Leben', items: [it('Lebensmittel/Einkauf', 600), it('Drogerie/Haushalt', 0, { hint: 'Vorschlag' })] },
+      { id: 'g5', name: 'Medien & Abos', items: [
+        it('TV/Internet', 50), it('Amazon Music', 8), it('Rundfunkbeitrag', 0, { hint: 'Vorschlag – üblich 18,36 €' })] },
+      { id: 'g6', name: 'Auto & Mobilität', items: [
+        it('Kfz-Versicherung', 0, { hint: 'Vorschlag' }), it('Kfz-Steuer', 0, { hint: 'Vorschlag' }),
+        it('Tanken/Laden', 0, { hint: 'Vorschlag' })] },
+      { id: 'g7', name: 'Kind', items: [it('Betreuung/Kita', 0, { hint: 'Vorschlag' }), it('Kleidung/Bedarf', 0, { hint: 'Vorschlag' })] },
+      { id: 'g8', name: 'Freizeit & Urlaub', items: [it('Urlaub', 0, { hint: 'Vorschlag' })] }
+    ]
+  };
+}
+
+let S, tab = 'home', edit = false;
+function valid(d) { return d && Array.isArray(d.persons) && Array.isArray(d.shared); }
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (valid(d)) return d; } catch (e) {}
+  return defaults();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function fixUid() {
+  let m = 0;
+  JSON.stringify(S).replace(/"id":"[a-z](\d+)"/g, (_, n) => { m = Math.max(m, +n); });
+  uid = m + 100;
+}
+
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const fmt = n => eur.format(Math.round(n * 100) / 100 || 0);
+const plain = n => n ? String(Math.round(n * 100) / 100).replace('.', ',') : '';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function parse(s) {
+  s = String(s).replace(/[^\d.,]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+const mon = i => (i.per === 'y' ? i.amount / 12 : i.amount) || 0;
+const sum = l => l.reduce((a, i) => a + mon(i), 0);
+
+function calc() {
+  const c = {};
+  let tin = 0, tsurp = 0, gkin = 0, tfix = 0, tsave = 0;
+  S.persons.forEach((p, n) => {
+    const inc = sum(p.income), fix = sum(p.fix), sv = sum(p.save), tr = +p.transfer || 0;
+    c[`p${n}.income`] = inc; c[`p${n}.fix`] = fix; c[`p${n}.save`] = sv; c[`p${n}.transfer`] = tr;
+    c[`p${n}.out`] = fix + sv + tr; c[`p${n}.surplus`] = inc - fix - sv - tr;
+    tin += inc; tsurp += inc - fix - sv - tr; gkin += tr; tfix += fix; tsave += sv;
+  });
+  let gkout = 0;
+  S.shared.forEach((g, n) => { c[`s${n}`] = sum(g.items); gkout += c[`s${n}`]; });
+  c['gk.in'] = gkin; c['gk.out'] = gkout; c['gk.surplus'] = gkin - gkout;
+  c.income = tin; c.fix = tfix; c.save = tsave; c.total = tsurp + gkin - gkout;
+  c.spend = tfix + gkout;
+  return c;
+}
+
+const SIGNED = /surplus|total/;
+function refresh() {
+  const c = calc();
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k, v = c[k] || 0;
+    el.textContent = fmt(v);
+    if (SIGNED.test(k)) { el.classList.toggle('pos', v > 0.004); el.classList.toggle('neg', v < -0.004); }
+  });
+  document.querySelectorAll('[data-mon]').forEach(el => {
+    const i = find(el.dataset.mon);
+    el.textContent = i && i.per === 'y' && i.amount ? '= ' + fmt(mon(i)) + ' / Monat' : '';
+  });
+  const gw = document.getElementById('gkwarn');
+  if (gw) {
+    const d = c['gk.surplus'];
+    gw.className = 'alert' + (d < -0.004 ? ' bad' : '');
+    gw.textContent = d < -0.004
+      ? `Das Gemeinschaftskonto ist um ${fmt(-d)} pro Monat unterdeckt.`
+      : `Überweisungen decken das Gemeinschaftskonto, es bleiben ${fmt(d)} pro Monat übrig.`;
+  }
+  return c;
+}
+
+function listOf(path) {
+  const [a, n, k] = path.split(':');
+  return a === 'p' ? S.persons[+n][k] : S.shared[+n].items;
+}
+function find(ref) {
+  const j = ref.lastIndexOf(':');
+  return listOf(ref.slice(0, j)).find(i => i.id === ref.slice(j + 1));
+}
+
+function rows(path) {
+  const l = listOf(path);
+  let h = l.map(i => {
+    const ref = `${path}:${i.id}`;
+    if (edit) return `<div class="row">
+      <div class="nm"><input class="txt" data-name="${ref}" value="${esc(i.name)}" aria-label="Bezeichnung"></div>
+      <button class="chip ${i.per === 'y' ? 'on' : ''}" data-act="per" data-ref="${ref}">${i.per === 'y' ? 'jährlich' : 'mtl.'}</button>
+      <button class="x" data-act="del" data-ref="${ref}" aria-label="${esc(i.name)} löschen">×</button></div>`;
+    return `<label class="row ${i.amount ? '' : 'zero'}">
+      <div class="nm"><div class="t">${esc(i.name)}${i.per === 'y' ? ' <span class="h">(jährlich)</span>' : ''}</div>
+        ${i.hint ? `<div class="h">${esc(i.hint)}</div>` : ''}<div class="h" data-mon="${ref}"></div></div>
+      <div class="amt"><input inputmode="decimal" autocomplete="off" placeholder="0" data-amt="${ref}" value="${plain(i.amount)}"><span>€</span></div></label>`;
+  }).join('');
+  if (edit) h += `<button class="add" data-act="add" data-path="${path}">+ Posten hinzufügen</button>`;
+  else if (!l.length) h += `<p class="note">Noch keine Posten. Über „Anpassen“ hinzufügen.</p>`;
+  return h;
+}
+const card = (title, key, path) => `<section class="card"><h2>${esc(title)} <b data-k="${key}"></b></h2>${rows(path)}</section>`;
+
+const COLORS = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#65a30d', '#dc2626', '#475569', '#ca8a04'];
+
+const views = {
+  home() {
+    const c = calc();
+    const parts = S.shared.map((g, n) => ({ n: g.name, v: c[`s${n}`] }));
+    parts.push({ n: 'Einzelausgaben', v: c.fix }, { n: 'Sparen & Rücklagen', v: c.save });
+    const shown = parts.filter(p => p.v > 0.004).sort((a, b) => b.v - a.v).map((p, i) => ({ ...p, c: COLORS[i % COLORS.length] }));
+    if (c.total > 0.004) shown.push({ n: 'Frei verfügbar', v: c.total, c: 'var(--line)' });
+    const base = Math.max(c.income, shown.reduce((a, p) => a + p.v, 0)) || 1;
+    const pct = v => (v / base * 100).toFixed(v / base < 0.1 ? 1 : 0).replace('.', ',') + ' %';
+    return `
+    <section class="card hero"><div class="lbl">Gesamtüberschuss pro Monat</div>
+      <div class="big" data-k="total"></div>
+      <div class="sub">Einnahmen <span data-k="income"></span> · pro Jahr ${fmt(c.total * 12)}</div></section>
+    <div class="trio">
+      ${S.persons.map((p, n) => `<button data-tab="p${n}"><div class="n">${esc(p.name)}</div><div class="v" data-k="p${n}.surplus"></div></button>`).join('')}
+      <button data-tab="gk"><div class="n">Gemeinsam</div><div class="v" data-k="gk.surplus"></div></button>
+    </div>
+    <section class="card"><h2>Wohin das Geld geht</h2>
+      <div class="bar">${shown.map(p => `<i style="width:${p.v / base * 100}%;background:${p.c}"></i>`).join('')}</div>
+      <div class="legend">${shown.map(p => `<div><span class="dot" style="background:${p.c}"></span><span class="nm">${esc(p.n)}</span>
+        <span class="pc">${pct(p.v)}</span><span class="am">${fmt(p.v)}</span></div>`).join('')}</div></section>
+    <section class="card"><h2>Zusammenfassung</h2>
+      <div class="kv"><span>Einnahmen</span><span data-k="income"></span></div>
+      <div class="kv"><span>Gemeinsame Kosten</span><span>${fmt(-c['gk.out'])}</span></div>
+      <div class="kv"><span>Einzelausgaben</span><span>${fmt(-c.fix)}</span></div>
+      <div class="kv"><span>Sparen & Rücklagen</span><span>${fmt(-c.save)}</span></div>
+      <div class="kv total"><span>Überschuss</span><span data-k="total"></span></div>
+      <p class="note">Sparquote ${c.income ? (c.save / c.income * 100).toFixed(1).replace('.', ',') : '0'} % der Einnahmen.</p></section>
+    ${S.persons.map((p, n) => `<section class="card"><h2>${esc(p.name)} <b data-k="p${n}.surplus"></b></h2>
+      <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
+      <div class="kv"><span>Einzelausgaben</span><span>${fmt(-c[`p${n}.fix`])}</span></div>
+      <div class="kv"><span>Sparen & Rücklagen</span><span>${fmt(-c[`p${n}.save`])}</span></div>
+      <div class="kv"><span>Überweisung Gemeinschaftskonto</span><span>${fmt(-c[`p${n}.transfer`])}</span></div></section>`).join('')}
+    <section class="card"><h2>Gemeinschaftskonto <b data-k="gk.surplus"></b></h2>
+      <div class="kv"><span>Überweisungen</span><span data-k="gk.in"></span></div>
+      ${S.shared.map((g, n) => c[`s${n}`] ? `<div class="kv"><span>${esc(g.name)}</span><span>${fmt(-c[`s${n}`])}</span></div>` : '').join('')}</section>`;
+  },
+  person(n) {
+    const p = S.persons[n];
+    return `${edit ? `<section class="card"><h2>Name</h2><input class="txt" data-pname="${n}" value="${esc(p.name)}"></section>` : ''}
+    ${card('Einnahmen', `p${n}.income`, `p:${n}:income`)}
+    ${card('Einzelausgaben', `p${n}.fix`, `p:${n}:fix`)}
+    ${card('Sparen & Rücklagen', `p${n}.save`, `p:${n}:save`)}
+    <section class="card"><h2>Gemeinschaftskonto</h2>
+      <label class="row"><div class="nm"><div class="t">Überweisung pro Monat</div></div>
+      <div class="amt"><input inputmode="decimal" autocomplete="off" placeholder="0" data-transfer="${n}" value="${plain(p.transfer)}"><span>€</span></div></label></section>
+    <section class="card"><h2>Ergebnis ${esc(p.name)}</h2>
+      <div class="kv"><span>Einnahmen</span><span data-k="p${n}.income"></span></div>
+      <div class="kv"><span>Ausgaben gesamt</span><span data-k="p${n}.out"></span></div>
+      <div class="kv total"><span>Überschuss</span><span data-k="p${n}.surplus"></span></div></section>`;
+  },
+  gk() {
+    return `<div id="gkwarn" class="alert"></div>
+    <section class="card"><h2>Überweisungen <b data-k="gk.in"></b></h2>
+      ${S.persons.map((p, n) => `<label class="row"><div class="nm"><div class="t">von ${esc(p.name)}</div></div>
+      <div class="amt"><input inputmode="decimal" autocomplete="off" placeholder="0" data-transfer="${n}" value="${plain(p.transfer)}"><span>€</span></div></label>`).join('')}</section>
+    ${S.shared.map((g, n) => `<section class="card"><h2>${edit
+      ? `<input class="txt" data-gname="${n}" value="${esc(g.name)}" aria-label="Rubrik"><button class="x" data-act="delgroup" data-n="${n}" aria-label="Rubrik löschen">×</button>`
+      : `${esc(g.name)} <b data-k="s${n}"></b>`}</h2>${rows(`s:${n}`)}</section>`).join('')}
+    ${edit ? `<button class="add" data-act="addgroup">+ Rubrik hinzufügen</button>` : ''}
+    <section class="card" style="margin-top:12px"><h2>Ergebnis Gemeinschaftskonto</h2>
+      <div class="kv"><span>Überweisungen</span><span data-k="gk.in"></span></div>
+      <div class="kv"><span>Ausgaben</span><span data-k="gk.out"></span></div>
+      <div class="kv total"><span>Überschuss</span><span data-k="gk.surplus"></span></div></section>`;
+  },
+  more() {
+    return `<section class="card"><h2>Aufs Handy laden</h2>
+      <button class="btn" id="install" data-act="install" ${deferred ? '' : 'hidden'}>App installieren</button>
+      <p class="note"><b>Android (Chrome):</b> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.</p>
+      <p class="note"><b>iPhone (Safari):</b> Teilen-Symbol → „Zum Home-Bildschirm“.</p>
+      <p class="note">Danach startet die App wie jede andere und funktioniert auch ohne Internet.</p></section>
+    <section class="card"><h2>Zahlen teilen</h2>
+      <p class="note" style="margin-top:0">Die Zahlen liegen nur auf diesem Gerät. Mit dem Link überträgst du den aktuellen Stand auf ein anderes Handy.</p>
+      <button class="btn" data-act="share">Stand als Link teilen</button>
+      <button class="btn ghost" data-act="export">Sicherung speichern (Datei)</button>
+      <button class="btn ghost" data-act="import">Sicherung laden</button></section>
+    <section class="card"><h2>Titel</h2><input class="txt" data-title value="${esc(S.title)}"></section>
+    <section class="card"><h2>Zurücksetzen</h2>
+      <button class="btn danger" data-act="reset">Auf Werte aus dem Sheet zurücksetzen</button></section>`;
+  }
+};
+
+const ICON = {
+  home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  gk: '<circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M2 20c0-3 2.7-5.5 6-5.5s6 2.500 6 5.500M15 15c3 0 6 1.800 6 5"/>',
+  more: '<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>'
+};
+function render(keepScroll) {
+  const y = window.scrollY;
+  const tabs = [['home', 'Übersicht', 'home'], ...S.persons.map((p, n) => [`p${n}`, p.name, 'person']), ['gk', 'Gemeinsam', 'gk'], ['more', 'Mehr', 'more']];
+  document.getElementById('nav').innerHTML = tabs.map(([id, l, ic]) =>
+    `<button data-tab="${id}" class="${tab === id ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICON[ic]}</svg><span>${esc(l)}</span></button>`).join('');
+  const isP = /^p\d+$/.test(tab), n = isP ? +tab.slice(1) : -1;
+  const editable = isP || tab === 'gk';
+  if (!editable) edit = false;
+  document.getElementById('title').textContent = tab === 'home' ? S.title : isP ? S.persons[n].name : tab === 'gk' ? 'Gemeinschaftskonto' : 'Mehr';
+  const m = document.getElementById('mode');
+  m.hidden = !editable; m.textContent = edit ? 'Fertig' : 'Anpassen'; m.classList.toggle('on', edit);
+  const key = isP ? `p${n}.surplus` : tab === 'gk' ? 'gk.surplus' : '';
+  document.getElementById('hsum').innerHTML = key && !edit ? `<span data-k="${key}"></span><small>Überschuss</small>` : '';
+  document.getElementById('app').innerHTML = isP ? views.person(n) : views[tab]();
+  refresh();
+  window.scrollTo(0, keepScroll ? y : 0);
+}
+
+let toastT;
+function toast(t) {
+  const el = document.getElementById('toast');
+  el.textContent = t; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600);
+}
+const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+
+document.addEventListener('input', e => {
+  const d = e.target.dataset;
+  if (d.amt) { find(d.amt).amount = parse(e.target.value); e.target.closest('.row').classList.toggle('zero', !find(d.amt).amount); }
+  else if (d.transfer) S.persons[+d.transfer].transfer = parse(e.target.value);
+  else if (d.name) find(d.name).name = e.target.value;
+  else if (d.gname) S.shared[+d.gname].name = e.target.value;
+  else if (d.pname) { S.persons[+d.pname].name = e.target.value; document.getElementById('title').textContent = e.target.value; }
+  else if ('title' in d) S.title = e.target.value;
+  else return;
+  save(); refresh();
+});
+document.addEventListener('focusin', e => { if (e.target.dataset.amt || e.target.dataset.transfer) e.target.select(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-tab],[data-act]');
+  if (!t) return;
+  if (t.dataset.tab) { tab = t.dataset.tab; edit = false; return render(); }
+  const a = t.dataset.act;
+  if (a === 'mode') { edit = !edit; return render(true); }
+  if (a === 'per') { const i = find(t.dataset.ref); i.per = i.per === 'y' ? 'm' : 'y'; }
+  else if (a === 'del') {
+    const ref = t.dataset.ref, j = ref.lastIndexOf(':'), l = listOf(ref.slice(0, j)), i = find(ref);
+    if (i.amount && !confirm(`„${i.name}“ (${fmt(i.amount)}) löschen?`)) return;
+    l.splice(l.indexOf(i), 1);
+  }
+  else if (a === 'add') { listOf(t.dataset.path).push(it('Neuer Posten')); }
+  else if (a === 'addgroup') { S.shared.push({ id: 'g' + (++uid), name: 'Neue Rubrik', items: [] }); }
+  else if (a === 'delgroup') {
+    const g = S.shared[+t.dataset.n];
+    if (g.items.length && !confirm(`Rubrik „${g.name}“ mit ${g.items.length} Posten löschen?`)) return;
+    S.shared.splice(+t.dataset.n, 1);
+  }
+  else if (a === 'reset') { if (!confirm('Alle Änderungen verwerfen und die Werte aus dem Sheet laden?')) return; S = defaults(); toast('Zurückgesetzt'); }
+  else if (a === 'share') {
+    const url = location.origin + location.pathname + '#d=' + enc(S);
+    try {
+      if (navigator.share) await navigator.share({ title: 'Haushaltskasse', url });
+      else { await navigator.clipboard.writeText(url); toast('Link kopiert'); }
+    } catch (err) { if (err.name !== 'AbortError') prompt('Link kopieren:', url); }
+    return;
+  }
+  else if (a === 'export') {
+    const u = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
+    const l = Object.assign(document.createElement('a'), { href: u, download: 'haushaltskasse.json' });
+    document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+    return;
+  }
+  else if (a === 'import') return document.getElementById('file').click();
+  else if (a === 'install') { if (deferred) { deferred.prompt(); deferred = null; t.hidden = true; } return; }
+  save(); render(true);
+  if (a === 'add' || a === 'addgroup') {
+    const ins = document.querySelectorAll(a === 'add' ? `[data-name^="${t.dataset.path}:"]` : '[data-gname]');
+    const el = ins[ins.length - 1]; if (el) { el.focus(); el.select(); }
+  }
+});
+document.getElementById('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!valid(d)) throw 0; S = d; fixUid(); save(); render(); toast('Sicherung geladen'); }
+  catch (err) { toast('Datei konnte nicht gelesen werden'); }
+});
+
+let deferred = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferred = e;
+  const b = document.getElementById('install'); if (b) b.hidden = false;
+});
+
+S = load();
+if (location.hash.startsWith('#d=')) {
+  try {
+    const d = dec(location.hash.slice(3));
+    if (valid(d) && (!localStorage.getItem(KEY) || confirm('Geteilten Stand übernehmen? Die Zahlen auf diesem Gerät werden ersetzt.'))) { S = d; save(); }
+  } catch (e) {}
+  history.replaceState(null, '', location.pathname);
+}
+fixUid();
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
