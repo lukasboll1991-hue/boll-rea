@@ -1,5 +1,5 @@
-// Offline-Unterstützung: Dateien aus dem Cache liefern und im Hintergrund aktualisieren.
-const CACHE = 'haushalt-v3';
+// Offline-Unterstützung: zuerst aus dem Netz laden (immer aktuelle Version), ohne Netz aus dem Cache.
+const CACHE = 'haushalt-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
@@ -14,8 +14,12 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(req, { ignoreSearch: true });
-    const net = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
+    try {
+      const r = await fetch(req, { cache: 'no-cache' });
+      if (r.ok) c.put(req, r.clone());
+      return r;
+    } catch (err) {
+      return (await c.match(req, { ignoreSearch: true })) || Response.error();
+    }
   }));
 });

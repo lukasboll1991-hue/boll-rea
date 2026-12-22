@@ -73,8 +73,8 @@ main{max-width:620px;margin:0 auto;padding:12px}
 .amt input{width:84px;border:0;background:transparent;text-align:right;padding:10px 4px;outline:0;
   font-weight:600;font-variant-numeric:tabular-nums;font-size:16px}
 .amt span{color:var(--mute);font-size:14px}
-input.txt{width:100%;border:1.5px solid var(--line);background:var(--field);border-radius:10px;padding:9px 10px;outline:0;font-size:16px}
-input.txt:focus{border-color:var(--accent)}
+input.txt,textarea.txt{width:100%;border:1.5px solid var(--line);background:var(--field);border-radius:10px;padding:9px 10px;outline:0;font-size:16px}
+input.txt:focus,textarea.txt:focus{border-color:var(--accent)}
 .chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:6px 9px;font-size:12px;flex:none;cursor:pointer}
 .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .row:has(.lnk){flex-wrap:wrap}
@@ -392,8 +392,10 @@ const views = {
     <section class="card"><h2>Zahlen teilen</h2>
       <p class="note" style="margin-top:0">Die Zahlen liegen nur auf diesem Gerät. Mit dem Link überträgst du den aktuellen Stand auf ein anderes Handy.</p>
       <button class="btn" data-act="share">Stand als Link teilen</button>
+      <textarea class="txt" id="paste" rows="3" placeholder="Erhaltenen Link oder Code hier einfügen" style="margin-top:12px;resize:vertical;font:inherit;font-size:14px"></textarea>
+      <button class="btn ghost" data-act="paste">Eingefügte Zahlen übernehmen</button>
       <button class="btn ghost" data-act="export">Sicherung speichern (Datei)</button>
-      <button class="btn ghost" data-act="import">Sicherung laden</button></section>
+      <button class="btn ghost" data-act="import">Sicherung aus Datei laden</button></section>
     <section class="card"><h2>Titel</h2><input class="txt" data-title value="${esc(S.title)}"></section>
     <section class="card"><h2>Zurücksetzen</h2>
       <button class="btn danger" data-act="reset">Alles leeren (leere Vorlage)</button></section>`;
@@ -432,6 +434,36 @@ function toast(t) {
 }
 const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+const b64 = u8 => { let t = ''; u8.forEach(b => { t += String.fromCharCode(b); }); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const pipe = async (u8, T) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(T)).arrayBuffer());
+// Stand als kurzer Code: komprimiert (z=…), ohne Unterstützung im Browser unkomprimiert (d=…).
+async function pack(o) {
+  try { return 'z=' + b64(await pipe(new TextEncoder().encode(JSON.stringify(o)), new CompressionStream('deflate-raw'))); }
+  catch (e) { return 'd=' + enc(o); }
+}
+// Liest einen Stand aus einem Link oder Code; null, wenn nichts Gültiges enthalten ist.
+async function unpack(text) {
+  const m = /([dz])=([A-Za-z0-9_-]{20,})/.exec(String(text).replace(/\s+/g, ''));
+  if (!m) return null;
+  try {
+    const d = m[1] === 'd' ? dec(m[2])
+      : JSON.parse(new TextDecoder().decode(await pipe(unb64(m[2]), new DecompressionStream('deflate-raw'))));
+    return valid(d) ? d : null;
+  } catch (e) { return null; }
+}
+// Ist der Stand auf diesem Gerät noch die leere Vorlage (keine Beträge)?
+function isEmpty() {
+  return !S.persons.some(p => p.transfer || [...p.income, ...p.fix, ...p.save].some(i => i.amount))
+    && !S.shared.some(g => g.items.some(i => i.amount));
+}
+async function adopt(text, ask) {
+  const d = await unpack(text);
+  if (!d) { toast('Link oder Code ist unvollständig – bitte komplett kopieren'); return false; }
+  if (ask && !isEmpty() && !confirm('Geteilten Stand übernehmen? Die Zahlen auf diesem Gerät werden ersetzt.')) return false;
+  S = d; fixUid(); save(); tab = 'home'; render(); toast('Zahlen übernommen');
+  return true;
+}
 
 document.addEventListener('input', e => {
   const d = e.target.dataset;
@@ -485,7 +517,7 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'reset') { if (!confirm('Alle Zahlen und Namen auf diesem Gerät löschen?')) return; S = defaults(); toast('Zurückgesetzt'); }
   else if (a === 'share') {
-    const url = location.origin + location.pathname + '#d=' + enc(S);
+    const url = location.origin + location.pathname + '#' + await pack(S);
     try {
       if (navigator.share) await navigator.share({ title: 'Haushaltskasse', url });
       else { await navigator.clipboard.writeText(url); toast('Link kopiert'); }
@@ -498,6 +530,7 @@ document.addEventListener('click', async e => {
     document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
     return;
   }
+  else if (a === 'paste') { await adopt(document.getElementById('paste').value, true); return; }
   else if (a === 'import') return document.getElementById('file').click();
   else if (a === 'install') { if (deferred) { deferred.prompt(); deferred = null; t.hidden = true; } return; }
   save(); render(true);
@@ -520,15 +553,11 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 
 S = load();
-if (location.hash.startsWith('#d=')) {
-  try {
-    const d = dec(location.hash.slice(3));
-    if (valid(d) && (!localStorage.getItem(KEY) || confirm('Geteilten Stand übernehmen? Die Zahlen auf diesem Gerät werden ersetzt.'))) { S = d; save(); }
-  } catch (e) {}
-  history.replaceState(null, '', location.pathname);
-}
+const startHash = location.hash;
+if (/^#[dz]=/.test(startHash)) history.replaceState(null, '', location.pathname);
 fixUid();
 render();
+if (/^#[dz]=/.test(startHash)) adopt(startHash, true);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
