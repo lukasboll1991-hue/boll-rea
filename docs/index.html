@@ -90,6 +90,9 @@ details.res summary{cursor:pointer;list-style:none}
 details.res summary::-webkit-details-marker{display:none}
 details.res summary span:first-child::before{content:'▸ ';color:var(--mute)}
 details.res[open] summary span:first-child::before{content:'▾ '}
+.res .hd span:last-child,.res .ln span:last-child,.res .grp span:last-child{white-space:nowrap;flex:none}
+.res .grp{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+.auto{border:0;background:transparent;color:var(--accent);font-size:11.5px;font-weight:700;padding:0 0 0 6px;cursor:pointer;text-decoration:underline}
 .res .verdict{font-size:14px;font-weight:600;margin-top:4px}
 .pct{width:64px!important}
 .x{border:0;background:transparent;color:var(--neg);font-size:22px;line-height:1;width:34px;height:38px;flex:none;cursor:pointer}
@@ -324,7 +327,10 @@ function refresh() {
     const [x, n] = el.dataset.tr.split(':'), a = accounts()[+x], nd = c[`p${n}.need.${a.id}`];
     el.placeholder = plain(nd) || '0';
     const info = el.closest('.row').querySelector('.h');
-    info.textContent = `Bedarf ${fmt(nd)} · ${fixedTr(a, S.persons[+n]) === null ? 'automatisch' : 'fester Betrag'}`;
+    const fx = fixedTr(a, S.persons[+n]), d = fx === null ? 0 : fx - nd;
+    info.querySelector('span').textContent = `Bedarf ${fmt(nd)} · ` + (fx === null ? 'automatisch'
+      : Math.abs(d) < 0.005 ? 'fester Betrag' : `fest, ${fmt(Math.abs(d))} ${d < 0 ? 'zu wenig' : 'mehr'}`);
+    info.querySelector('button').hidden = fx === null;
   });
   const w = document.getElementById('accwarn');
   if (w) {
@@ -332,7 +338,7 @@ function refresh() {
     const short = reserveStats().filter(x => x.short > 0.004);
     w.className = 'alert' + (low.length || short.length ? ' bad' : '');
     w.textContent = low.length || short.length
-      ? [...low.map(a => `${a.name} ist um ${fmt(-c[`a.${a.id}.puffer`])} pro Monat unterdeckt.`),
+      ? [...low.map(a => `${a.name}: Es werden ${fmt(-c[`a.${a.id}.puffer`])} pro Monat weniger überwiesen, als für Sparraten und Kosten nötig ist.`),
          ...short.map(x => `„${x.r.name}“ (${keyName(x.key)}) reicht nicht für die zugeordneten Kosten: es fehlen ${fmt(x.short)} pro Monat.`)].join(' ')
       : 'Alle Konten sind gedeckt. Leeres Feld = es wird automatisch der Bedarf überwiesen.';
   }
@@ -423,22 +429,26 @@ function postings() {
   });
   S.shared.forEach(g => g.items.forEach(i => { const a = accOf(i, true), o = ownIdx(a); put(o >= 0 ? `own${o}` : a, i, o >= 0 ? 'gemeinsam' : ''); }));
   Object.values(box).forEach(l => l.sort((x, y) => y.m - x.m));
-  // Kosten, die aus einer Rücklage bezahlt werden, hängen am Konto der Rücklage.
-  reserveStats().forEach(x => x.items.forEach(i => (box[x.key] = box[x.key] || []).push({ n: i.name, m: perYear(i) / 12, res: x.r.name })));
   return box;
 }
-const postList = l => `<details class="res"><summary class="hd"><span>Posten dieses Kontos</span><span>${(l || []).length}</span></summary>
-  ${(l || []).map(x => `<div class="ln"><span>${x.res ? '↳ ' : ''}${esc(x.n)}${x.who ? ` (${esc(x.who)})` : ''}${x.keep ? ' – wird angespart' : ''}${x.res ? ` – aus „${esc(x.res)}“` : ''}</span><span>${fmt(-x.m)}</span></div>`).join('')
-    || '<div class="ln"><span>Keine Posten zugeordnet</span><span></span></div>'}</details>`;
-// Zeilen im Konto: Was die Rücklagen dieses Kontos pro Monat für Quartals-/Jahreskosten hergeben müssen.
+// Posten eines Kontos, getrennt nach „bleibt als Sparbetrag liegen“ und „geht ab“.
+function postList(l) {
+  l = l || [];
+  const keep = l.filter(x => x.keep), out = l.filter(x => !x.keep);
+  const line = (x, sign) => `<div class="ln"><span>${esc(x.n)}${x.who ? ` (${esc(x.who)})` : ''}</span><span>${fmt(sign * x.m)}</span></div>`;
+  const tot = a => fmt(a.reduce((t, x) => t + x.m, 0));
+  return `<details class="res"><summary class="hd"><span>Posten dieses Kontos</span><span>${l.length}</span></summary>
+    ${keep.length ? `<div class="grp"><span>Wird angespart (bleibt auf dem Konto)</span><span>${tot(keep)}</span></div>${keep.map(x => line(x, 1)).join('')}` : ''}
+    ${out.length ? `<div class="grp"><span>Geht monatlich ab</span><span>${tot(out)}</span></div>${out.map(x => line(x, -1)).join('')}` : ''}
+    ${l.length ? '' : '<div class="ln"><span>Keine Posten zugeordnet</span><span></span></div>'}</details>`;
+}
+// Je Rücklage dieses Kontos: Sparrate, daraus zu zahlende Quartals-/Jahreskosten und was frei bleibt.
 function reserveLines(key) {
-  const mine = reserveStats().filter(x => x.key === key);
-  if (!mine.length) return '';
-  return mine.map(x => `<div class="res"><div class="hd"><span>Rücklage „${esc(x.r.name)}“</span><span>${fmt(x.rate)} / Monat</span></div>
-    <div class="ln"><span>Quartals-/Jahreskosten daraus</span><span>${fmt(-x.need)} / Monat</span></div>
-    <div class="verdict ${x.short > 0.004 ? 'neg' : 'pos'}">${x.short > 0.004
-      ? `Reicht nicht – es fehlen ${fmt(x.short)} pro Monat. Sparrate auf mindestens ${fmt(x.need)} erhöhen.`
-      : `Reicht – ${fmt(x.rate - x.need)} pro Monat bleiben in der Rücklage übrig.`}</div></div>`).join('');
+  return reserveStats().filter(x => x.key === key).map(x => `<div class="res"><div class="hd"><span>${esc(x.r.name)}</span><span>${fmt(x.rate)}</span></div>
+    <div class="sub">Sparrate pro Monat (${esc(x.p.name)}). Daraus werden bezahlt:</div>
+    ${x.items.slice().sort((a, b) => perYear(b) - perYear(a)).map(i => `<div class="ln"><span>${esc(i.name)} (${PERLONG[i.per]})</span><span>${fmt(-perYear(i) / 12)}</span></div>`).join('')}
+    <div class="grp"><span>${x.short > 0.004 ? 'Fehlt pro Monat' : 'Bleibt pro Monat frei'}</span><span class="${x.short > 0.004 ? 'neg' : 'pos'}">${fmt(x.rate - x.need)}</span></div>
+    ${x.short > 0.004 ? `<div class="verdict neg">Sparrate auf mindestens ${fmt(x.need)} erhöhen.</div>` : ''}</div>`).join('');
 }
 function accountsSummary() {
   return `<section class="card"><h2>Konten <b data-k="acc.puffer"></b></h2>
@@ -532,10 +542,10 @@ const views = {
     return `<div id="accwarn" class="alert"></div>
     ${splitCard()}
     ${accounts().map((a, x) => `<section class="card"><h2>${esc(a.name)} <b data-k="a.${a.id}.puffer"></b></h2>
-      ${S.persons.map((p, n) => `<label class="row"><div class="nm"><div class="t">von ${esc(p.name)}</div><div class="h"></div></div>
+      ${S.persons.map((p, n) => `<label class="row"><div class="nm"><div class="t">von ${esc(p.name)}</div><div class="h"><span></span><button class="auto" data-act="trauto" data-x="${x}" data-n="${n}" hidden>auf Bedarf setzen</button></div></div>
         <div class="amt"><input inputmode="decimal" autocomplete="off" data-tr="${x}:${n}" value="${fixedTr(a, p) === null ? '' : String(fixedTr(a, p)).replace('.', ',')}"><span>€</span></div></label>`).join('')}
       <div class="kv"><span>Überweisungen gesamt</span><span data-k="a.${a.id}.in"></span></div>
-      <div class="kv"><span>Bedarf (zugeordnete Posten)</span><span data-k="a.${a.id}.need"></span></div>
+      <div class="kv"><span>Bedarf (Sparraten + Kosten)</span><span data-k="a.${a.id}.need"></span></div>
       <div class="kv total"><span>Puffer pro Monat</span><span data-k="a.${a.id}.puffer"></span></div>
       ${reserveLines(a.id)}${postList(box[a.id])}</section>`).join('')}
     ${S.persons.map((p, n) => `<section class="card"><h2>Konto ${esc(p.name)} <b data-k="p${n}.surplus"></b></h2>
@@ -672,6 +682,7 @@ document.addEventListener('click', async e => {
     const sp = split(); sp.mode = t.dataset.m;
     if (sp.mode === 'custom' && !sp.pct.some(x => +x)) sp.pct = calc().shares.map(x => Math.round(x * 100));
   }
+  else if (a === 'trauto') { delete accounts()[+t.dataset.x].tr[S.persons[+t.dataset.n].id]; }
   else if (a === 'comp') { S.noComp = !S.noComp; }
   else if (a === 'add') { listOf(t.dataset.path).push(it('Neuer Posten')); }
   else if (a === 'addacc') { accounts().push({ id: 'a' + (++uid), name: 'Neues Konto', tr: {} }); }
