@@ -397,7 +397,7 @@ function accountsSummary() {
 function splitCard() {
   const sp = split();
   const modes = [['income', 'Nach Einkommen'], ['half', 'Zu gleichen Teilen'], ['custom', 'Eigene Anteile']];
-  return `<section class="card"><h2>Wer trägt welchen Anteil <b data-k="shared"></b></h2>
+  return `<section class="card"><h2>Aufteilung gemeinsamer Kosten <b data-k="shared"></b></h2>
     <div class="seg">${modes.map(([m, l]) => `<button class="chip ${sp.mode === m ? 'on' : ''}" data-act="split" data-m="${m}">${l}</button>`).join('')}</div>
     ${S.persons.map((p, n) => `<div class="res"><div class="hd"><span>${esc(p.name)} <span class="sub" data-share="${n}"></span></span>
         ${sp.mode === 'custom' ? `<div class="amt"><input class="pct" inputmode="decimal" placeholder="0" data-pct="${n}" value="${plain(+sp.pct[n] || 0)}"><span>Teile</span></div>` : `<span data-k="p${n}.share"></span>`}</div>
@@ -455,8 +455,7 @@ const views = {
       <div class="kv total"><span>Überschuss</span><span data-k="p${n}.surplus"></span></div></section>`;
   },
   gk() {
-    return `${edit ? '' : splitCard()}
-    ${S.shared.map((g, n) => `<section class="card"><h2>${edit
+    return `${S.shared.map((g, n) => `<section class="card"><h2>${edit
       ? `<input class="txt" data-gname="${n}" value="${esc(g.name)}" aria-label="Rubrik"><button class="x" data-act="delgroup" data-n="${n}" aria-label="Rubrik löschen">×</button>`
       : `${esc(g.name)} <b data-k="s${n}"></b>`}</h2>${rows(`s:${n}`)}</section>`).join('')}
     ${edit ? `<button class="add" data-act="addgroup">+ Rubrik hinzufügen</button>` : ''}`;
@@ -469,6 +468,7 @@ const views = {
       <p class="note">Beispiele: Tagesgeld, Depot, Fixkostenkonto. Das Standardkonto („Std.“) trägt gemeinsame Posten ohne eigene Zuordnung und lässt sich nicht löschen.</p></section>`;
     const c = calc(), box = postings();
     return `<div id="accwarn" class="alert"></div>
+    ${splitCard()}
     ${accounts().map((a, x) => `<section class="card"><h2>${esc(a.name)} <b data-k="a.${a.id}.puffer"></b></h2>
       ${S.persons.map((p, n) => `<label class="row"><div class="nm"><div class="t">von ${esc(p.name)}</div><div class="h"></div></div>
         <div class="amt"><input inputmode="decimal" autocomplete="off" data-tr="${x}:${n}" value="${fixedTr(a, p) === null ? '' : String(fixedTr(a, p)).replace('.', ',')}"><span>€</span></div></label>`).join('')}
